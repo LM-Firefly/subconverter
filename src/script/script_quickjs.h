@@ -296,6 +296,7 @@ namespace qjs
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPScMaxEachPostBytes", JS_NewString(ctx, n.XHTTPScMaxEachPostBytes), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPScMaxBufferedPosts", JS_NewString(ctx, n.XHTTPScMaxBufferedPosts), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPScMinPostsIntervalMs", JS_NewString(ctx, n.XHTTPScMinPostsIntervalMs), JS_PROP_C_W_E);
+            JS_DefinePropertyValueStr(ctx, obj, "XHTTPMaxReceiveBufferPerStream", JS_NewUint32(ctx, n.XHTTPMaxReceiveBufferPerStream), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPHeaders", JS_NewString(ctx, n.XHTTPHeaders), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPReuseMaxConnections", JS_NewString(ctx, n.XHTTPReuseMaxConnections), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPReuseMaxConcurrency", JS_NewString(ctx, n.XHTTPReuseMaxConcurrency), JS_PROP_C_W_E);
@@ -314,6 +315,7 @@ namespace qjs
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPDownloadReuseHMaxRequestTimes", JS_NewString(ctx, n.XHTTPDownloadReuseHMaxRequestTimes), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPDownloadReuseHMaxReusableSecs", JS_NewString(ctx, n.XHTTPDownloadReuseHMaxReusableSecs), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPDownloadReuseHKeepAlivePeriod", JS_NewUint32(ctx, n.XHTTPDownloadReuseHKeepAlivePeriod), JS_PROP_C_W_E);
+            JS_DefinePropertyValueStr(ctx, obj, "XHTTPDownloadMaxReceiveBufferPerStream", JS_NewInt32(ctx, n.XHTTPDownloadMaxReceiveBufferPerStream), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPDownloadServer", JS_NewString(ctx, n.XHTTPDownloadServer), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPDownloadPort", JS_NewUint32(ctx, n.XHTTPDownloadPort), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "XHTTPDownloadTLS", js_traits<tribool>::wrap(ctx, n.XHTTPDownloadTLS), JS_PROP_C_W_E);
@@ -797,6 +799,7 @@ namespace qjs
             node.XHTTPScMaxEachPostBytes = unwrap_free<std::string>(ctx, v, "XHTTPScMaxEachPostBytes");
             node.XHTTPScMaxBufferedPosts = unwrap_free<std::string>(ctx, v, "XHTTPScMaxBufferedPosts");
             node.XHTTPScMinPostsIntervalMs = unwrap_free<std::string>(ctx, v, "XHTTPScMinPostsIntervalMs");
+            node.XHTTPMaxReceiveBufferPerStream = unwrap_free<uint32_t>(ctx, v, "XHTTPMaxReceiveBufferPerStream");
             node.XHTTPHeaders = unwrap_free<std::string>(ctx, v, "XHTTPHeaders");
             node.XHTTPReuseMaxConnections = unwrap_free<std::string>(ctx, v, "XHTTPReuseMaxConnections");
             node.XHTTPReuseMaxConcurrency = unwrap_free<std::string>(ctx, v, "XHTTPReuseMaxConcurrency");
@@ -815,6 +818,7 @@ namespace qjs
             node.XHTTPDownloadReuseHMaxRequestTimes = unwrap_free<std::string>(ctx, v, "XHTTPDownloadReuseHMaxRequestTimes");
             node.XHTTPDownloadReuseHMaxReusableSecs = unwrap_free<std::string>(ctx, v, "XHTTPDownloadReuseHMaxReusableSecs");
             node.XHTTPDownloadReuseHKeepAlivePeriod = unwrap_free<uint32_t>(ctx, v, "XHTTPDownloadReuseHKeepAlivePeriod");
+            node.XHTTPDownloadMaxReceiveBufferPerStream = unwrap_free<int32_t>(ctx, v, "XHTTPDownloadMaxReceiveBufferPerStream");
             node.XHTTPDownloadServer = unwrap_free<std::string>(ctx, v, "XHTTPDownloadServer");
             node.XHTTPDownloadPort = unwrap_free<uint32_t>(ctx, v, "XHTTPDownloadPort");
             node.XHTTPDownloadTLS = unwrap_free<tribool>(ctx, v, "XHTTPDownloadTLS");

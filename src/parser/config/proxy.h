@@ -38,7 +38,8 @@ enum class ProxyType
     Tailscale,
     ZeroTier,
     ShadowQuic,
-    EasyTier
+    EasyTier,
+    H2Connect
 };
 
 inline String getProxyTypeName(ProxyType type)
@@ -95,6 +96,8 @@ inline String getProxyTypeName(ProxyType type)
         return "ShadowQuic";
     case ProxyType::EasyTier:
         return "EasyTier";
+    case ProxyType::H2Connect:
+        return "H2Connect";
     default:
         return "Unknown";
     }
@@ -265,6 +268,7 @@ struct Proxy
     String XHTTPScMaxEachPostBytes;
     String XHTTPScMaxBufferedPosts;
     String XHTTPScMinPostsIntervalMs;
+    uint32_t XHTTPMaxReceiveBufferPerStream = 0; // bytes; 0 keeps the HTTP/2 library default (omitted)
     String XHTTPHeaders;
     String XHTTPReuseMaxConnections;
     String XHTTPReuseMaxConcurrency;
@@ -283,6 +287,7 @@ struct Proxy
     String XHTTPDownloadReuseHMaxRequestTimes;
     String XHTTPDownloadReuseHMaxReusableSecs;
     uint32_t XHTTPDownloadReuseHKeepAlivePeriod = 0;
+    int32_t XHTTPDownloadMaxReceiveBufferPerStream = -1; // -1 inherits the main window (omitted); 0 restores the library default
     String XHTTPDownloadServer;
     uint16_t XHTTPDownloadPort = 0;
     tribool XHTTPDownloadTLS;
