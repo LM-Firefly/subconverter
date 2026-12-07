@@ -3560,9 +3560,13 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
                             else if(singleproxy["xhttp-opts"]["hKeepAlivePeriod"].IsDefined())
                                 node.XHTTPReuseHKeepAlivePeriod = safe_as<uint32_t>(singleproxy["xhttp-opts"]["hKeepAlivePeriod"]);
                         }
+                        if(singleproxy["xhttp-opts"]["max-receive-buffer-per-stream"].IsDefined())
+                            node.XHTTPMaxReceiveBufferPerStream = safe_as<uint32_t>(singleproxy["xhttp-opts"]["max-receive-buffer-per-stream"]);
                         if(singleproxy["xhttp-opts"]["download-settings"].IsDefined())
                         {
                             auto download = singleproxy["xhttp-opts"]["download-settings"];
+                            if(download["max-receive-buffer-per-stream"].IsDefined())
+                                node.XHTTPDownloadMaxReceiveBufferPerStream = safe_as<int>(download["max-receive-buffer-per-stream"]);
                             if(download["path"].IsDefined())
                                 download["path"] >>= node.XHTTPDownloadPath;
                             if(download["host"].IsDefined())
@@ -6291,6 +6295,12 @@ static void applyLoonExtraOptions(Proxy &node, const std::vector<std::string> &c
         case "tls-profile"_hash:
             node.ClientFingerprint = value;
             break;
+        case "client-fingerprint"_hash:
+            node.ClientFingerprint = value;
+            break;
+        case "server-cert-verify-name"_hash:
+            node.NameCertVerify = value;
+            break;
         case "always-use-connect"_hash:
             node.AlwaysUseConnect = value;
             break;
@@ -6312,10 +6322,13 @@ static void applyLoonExtraOptions(Proxy &node, const std::vector<std::string> &c
         case "max-stream-count"_hash:
             node.MaxStreams = to_int(value);
             break;
+        case "ech-config"_hash:
+            node.EchConfig = value;
+            break;
         case "idle-session-timeout"_hash:
             node.IdleSessionTimeout = to_int(value);
             break;
-        case "public-key"_hash: // anytls/vmess realty-vision keys; per-type cases may store the same values earlier
+        case "public-key"_hash: // REALITY keys shared by anytls/vmess/vless; per-type cases may store the same values earlier
             node.PublicKey = value;
             break;
         case "short-id"_hash:
@@ -6796,11 +6809,12 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
             break;
         case "http"_hash: // http proxy (surge/loon)
         case "https"_hash: // surfboard style https proxy
+        case "h2-connect"_hash: // surge http/2 connect proxy (mac 6.6.0+)
             server = trim(configs[1]);
             port = trim(configs[2]);
             if(port == "0")
                 continue;
-            tls = line_type == "https" ? "tls" : "";
+            tls = (line_type == "https" || line_type == "h2-connect") ? "tls" : "";
             option_start = 3;
             if(configs.size() > 3 && configs[3].find('=') == std::string::npos)
             {
@@ -6858,6 +6872,24 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 case "underlying-proxy"_hash:
                     underlying_proxy = itemVal;
                     break;
+                case "headers"_hash:
+                    node.CustomHeaders = itemVal;
+                    break;
+                case "max-streams"_hash:
+                    node.MaxStreams = to_int(itemVal);
+                    break;
+                case "always-use-connect"_hash:
+                    node.AlwaysUseConnect = itemVal;
+                    break;
+                case "client-fingerprint"_hash:
+                    node.ClientFingerprint = itemVal;
+                    break;
+                case "server-cert-verify-name"_hash:
+                    node.NameCertVerify = itemVal;
+                    break;
+                case "alpn"_hash:
+                    node.AlpnList = parseLoonAlpn(itemVal);
+                    break;
                 default:
                     continue;
                 }
@@ -6866,6 +6898,8 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 node.TLSPubkeySha256 = tls_pubkey_sha256;
 
             httpConstruct(node, HTTP_DEFAULT_GROUP, remarks, server, port, username, password, tls == "tls", tfo, scv, tribool(), underlying_proxy, "", fingerprint, "", "", sni, udp);
+            if(line_type == "h2-connect")
+                node.Type = ProxyType::H2Connect;
             break;
         case "trojan"_hash: // surge/loon style trojan proxy
             server = trim(configs[1]);

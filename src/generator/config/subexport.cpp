@@ -200,8 +200,10 @@ static std::string getPluginOpt(const std::string &opts, const std::string &key)
     return "";
 }
 
-// Loon spells ShadowTLS as companion parameters (shadow-tls-*) instead of a plugin.
-static void appendLoonShadowTlsOptions(std::string &proxy, const Proxy &x)
+// ShadowTLS companion parameters (shadow-tls-*), spelled the same way by Surge and Loon.
+// surge_style selects Surge's ", " separators; the Loon style also carries udp-port.
+// The parameters may live on the node or inside the plugin-opts of a shadow-tls plugin node.
+static void appendShadowTlsOptions(std::string &proxy, const Proxy &x, bool surge_style)
 {
     std::string password = x.ObfsPassword, sni = x.Host;
     int version = x.ObfsVersion;
@@ -215,13 +217,36 @@ static void appendLoonShadowTlsOptions(std::string &proxy, const Proxy &x)
     }
     if(password.empty())
         return;
-    proxy += ",shadow-tls-password=" + password;
+    const std::string sep = surge_style ? ", " : ",";
+    proxy += sep + "shadow-tls-password=" + password;
     if(!sni.empty())
-        proxy += ",shadow-tls-sni=" + sni;
+        proxy += sep + "shadow-tls-sni=" + sni;
     if(version > 0)
-        proxy += ",shadow-tls-version=" + std::to_string(version);
-    if(x.UDPPort > 0)
-        proxy += ",udp-port=" + std::to_string(x.UDPPort);
+        proxy += sep + "shadow-tls-version=" + std::to_string(version);
+    if(!surge_style && x.UDPPort > 0)
+        proxy += sep + "udp-port=" + std::to_string(x.UDPPort);
+}
+
+// TLS ClientHello extras shared by Surge TLS-based policies (see the Surge TLS manual).
+// client-fingerprint is named after the client version: auto / apple-26 / chromium-155 / none.
+static void appendSurgeTlsExtras(std::string &proxy, const Proxy &x)
+{
+    if(!x.ClientFingerprint.empty())
+    {
+        const std::string fp = toLower(x.ClientFingerprint);
+        std::string value = x.ClientFingerprint;
+        if(fp == "safari" || fp == "ios" || fp == "macos" || fp == "apple" || fp == "webkit"
+            || fp == "safari-ios18" || fp == "safari-ios-26" || fp == "apple-26")
+            value = "apple-26";
+        else if(fp == "chrome" || fp == "chromium" || fp == "chrome147" || fp == "edge" || fp == "brave"
+            || fp == "vivaldi" || fp == "qq" || fp == "360" || fp == "android" || fp == "chromium-155")
+            value = "chromium-155";
+        else if(fp == "random")
+            value = "auto";
+        proxy += ", client-fingerprint=" + value;
+    }
+    if(!x.EchConfig.empty())
+        proxy += ", ech-config=" + x.EchConfig;
 }
 
 std::string vmessLinkConstruct(const std::string &remarks, const std::string &add, const std::string &port, const std::string &type, const std::string &id, const std::string &aid, const std::string &net, const std::string &path, const std::string &host, const std::string &tls, const std::string &sni = "", const std::string &alpn = "", const std::string &fp = "", const std::string &skip_cert_verify = "", const std::string &udp = "", const std::string &tfo = "", const std::string &ip_version = "", const std::string &packet_encoding = "", const std::string &authenticated_length = "", const std::string &global_padding = "", const std::string &ech_enable = "", const std::string &ech_config = "", const std::string &client_fingerprint = "")
@@ -568,6 +593,8 @@ static void applyClashXhttpOptions(YAML::Node &singleproxy, const Proxy &x)
         singleproxy["xhttp-opts"]["sc-max-buffered-posts"] = x.XHTTPScMaxBufferedPosts;
     if(!x.XHTTPScMinPostsIntervalMs.empty())
         singleproxy["xhttp-opts"]["sc-min-posts-interval-ms"] = x.XHTTPScMinPostsIntervalMs;
+    if(x.XHTTPMaxReceiveBufferPerStream > 0)
+        singleproxy["xhttp-opts"]["max-receive-buffer-per-stream"] = (int)x.XHTTPMaxReceiveBufferPerStream;
     if(!x.XHTTPReuseMaxConnections.empty() || !x.XHTTPReuseMaxConcurrency.empty() || !x.XHTTPReuseCMaxReuseTimes.empty() || !x.XHTTPReuseHMaxRequestTimes.empty() || !x.XHTTPReuseHMaxReusableSecs.empty() || x.XHTTPReuseHKeepAlivePeriod > 0)
     {
         if(!x.XHTTPReuseMaxConnections.empty())
@@ -583,6 +610,8 @@ static void applyClashXhttpOptions(YAML::Node &singleproxy, const Proxy &x)
         if(x.XHTTPReuseHKeepAlivePeriod > 0)
             singleproxy["xhttp-opts"]["reuse-settings"]["h-keep-alive-period"] = (int)x.XHTTPReuseHKeepAlivePeriod;
     }
+    if(x.XHTTPDownloadMaxReceiveBufferPerStream >= 0)
+        singleproxy["xhttp-opts"]["download-settings"]["max-receive-buffer-per-stream"] = x.XHTTPDownloadMaxReceiveBufferPerStream;
     if(!x.XHTTPDownloadPath.empty())
         singleproxy["xhttp-opts"]["download-settings"]["path"] = x.XHTTPDownloadPath;
     if(!x.XHTTPDownloadHost.empty())
@@ -3470,10 +3499,13 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                     if(!pluginopts.empty())
                         proxy += "," + replaceAllDistinct(pluginopts, ";", ",");
                     break;
+                case "shadow-tls"_hash:
+                    break; // spelled as shadow-tls-* companion parameters below
                 default:
                     continue;
                 }
             }
+            appendShadowTlsOptions(proxy, x, true);
             if(x.UDPPort > 0 && x.UDPPort != x.Port)
                 proxy += ", udp-port=" + std::to_string(x.UDPPort);
             break;
@@ -3529,6 +3561,9 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                 proxy += ", server-cert-verify-name=" + x.NameCertVerify;
             if(tlssecure && !tls13.is_undef())
                 proxy += ", tls13=" + std::string(tls13 ? "true" : "false");
+            if(tlssecure)
+                appendSurgeTlsExtras(proxy, x);
+            appendShadowTlsOptions(proxy, x, true);
             break;
         case ProxyType::ShadowsocksR:
             if(ext.surge_ssr_path.empty() || surge_ver < 4)
@@ -3578,6 +3613,9 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                 proxy += ", server-cert-fingerprint-sha256=" + x.Fingerprint;
             if(surge_ver == -3 && tlssecure && !x.NameCertVerify.empty())
                 proxy += ", server-cert-verify-name=" + x.NameCertVerify;
+            if(tlssecure)
+                appendSurgeTlsExtras(proxy, x);
+            appendShadowTlsOptions(proxy, x, true);
             break;
         case ProxyType::HTTPS:
             if(surge_ver == -3)
@@ -3595,6 +3633,8 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                     proxy += ", server-cert-fingerprint-sha256=" + x.Fingerprint;
                 if(!x.NameCertVerify.empty())
                     proxy += ", server-cert-verify-name=" + x.NameCertVerify;
+                appendSurgeTlsExtras(proxy, x);
+                appendShadowTlsOptions(proxy, x, true);
                 break;
             }
             [[fallthrough]];
@@ -3625,7 +3665,38 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                     proxy += ", headers=" + x.CustomHeaders;
                 if(x.MaxStreams > 0)
                     proxy += ", max-streams=" + std::to_string(x.MaxStreams);
+                if(tlssecure)
+                    appendSurgeTlsExtras(proxy, x);
             }
+            appendShadowTlsOptions(proxy, x, true);
+            break;
+        case ProxyType::H2Connect:
+            // Surge h2-connect requires Mac 6.6.0+; always TLS, so no tls= flag
+            if(surge_ver < 6 && surge_ver != -3)
+                continue;
+            proxy = "h2-connect, " + hostname + ", " + port;
+            if(!username.empty())
+                proxy += ", username=" + username;
+            if(!password.empty())
+                proxy += ", password=" + password;
+            if(!scv.is_undef())
+                proxy += ", skip-cert-verify=" + scv.get_str();
+            if(!sni.empty())
+                proxy += ", sni=" + sni;
+            else if(!host.empty())
+                proxy += ", sni=" + host;
+            if(!x.Fingerprint.empty())
+                proxy += ", server-cert-fingerprint-sha256=" + x.Fingerprint;
+            if(!x.NameCertVerify.empty())
+                proxy += ", server-cert-verify-name=" + x.NameCertVerify;
+            if(!x.AlpnList.empty())
+                proxy += ", alpn=" + (x.AlpnList.size() > 1 ? "\"" + join(x.AlpnList, ",") + "\"" : x.AlpnList.front());
+            if(!x.CustomHeaders.empty())
+                proxy += ", headers=" + x.CustomHeaders;
+            if(x.MaxStreams > 0)
+                proxy += ", max-streams=" + std::to_string(x.MaxStreams);
+            appendSurgeTlsExtras(proxy, x);
+            appendShadowTlsOptions(proxy, x, true);
             break;
         case ProxyType::Trojan:
             if(surge_ver < 4 && surge_ver != -3)
@@ -3660,6 +3731,8 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                 proxy += ", server-cert-fingerprint-sha256=" + x.Fingerprint;
             if(!x.NameCertVerify.empty())
                 proxy += ", server-cert-verify-name=" + x.NameCertVerify;
+            appendSurgeTlsExtras(proxy, x);
+            appendShadowTlsOptions(proxy, x, true);
             break;
         case ProxyType::Snell:
             proxy = "snell, " + hostname + ", " + port + ", psk=" + password;
@@ -3676,15 +3749,12 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                 proxy += ", mode=" + x.SnellMode;
             if(x.UDPPort > 0 && x.UDPPort != x.Port)
                 proxy += ", udp-port=" + std::to_string(x.UDPPort);
-            if(obfs == "shadow-tls")
+            // shadow-tls arrives as OBFS=shadow-tls or as an ObfsPassword (obfs-opts / shadow-tls-password key);
+            // restls also stores its password in ObfsPassword but carries a version-hint
+            if(obfs == "shadow-tls" || (!x.ObfsPassword.empty() && x.ObfsVersionHint.empty()))
             {
                 // surge takes shadow-tls as companion parameters instead of obfs=
-                if(!x.ObfsPassword.empty())
-                    proxy += ", shadow-tls-password=" + x.ObfsPassword;
-                if(x.ObfsVersion > 0)
-                    proxy += ", shadow-tls-version=" + std::to_string(x.ObfsVersion);
-                if(!host.empty())
-                    proxy += ", shadow-tls-sni=" + host;
+                appendShadowTlsOptions(proxy, x, true);
             }
             else if(!obfs.empty())
             {
@@ -3812,6 +3882,7 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                     proxy += ", server-cert-verify-name=" + x.NameCertVerify;
                 if(!x.Reuse.is_undef())
                     proxy += ", reuse=" + x.Reuse.get_str();
+                appendSurgeTlsExtras(proxy, x);
             }
             else
             {
@@ -3834,7 +3905,9 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                     proxy += ", skip-cert-verify=" + scv.get_str();
                 if(!x.Reuse.is_undef())
                     proxy += ", reuse=" + x.Reuse.get_str();
+                appendSurgeTlsExtras(proxy, x);
             }
+            appendShadowTlsOptions(proxy, x, true);
             break;
         case ProxyType::Masque:
             if(surge_ver < 5 && surge_ver != -3)
@@ -3874,8 +3947,8 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                 proxy += ", sni=" + x.ServerName;
             if(!x.AlpnList.empty())
                 proxy += ", alpn=" + (x.AlpnList.size() > 1 ? "\"" + join(x.AlpnList, ",") + "\"" : x.AlpnList.front());
-            if(!x.ClientFingerprint.empty())
-                proxy += ", client-fingerprint=" + x.ClientFingerprint;
+            appendSurgeTlsExtras(proxy, x);
+            appendShadowTlsOptions(proxy, x, true);
             if(!x.HealthCheck.is_undef())
                 proxy += ", health-check=" + std::string(x.HealthCheck.get() ? "true" : "false");
             if(!x.QUIC.is_undef())
@@ -4063,6 +4136,9 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                         proxy += ", server-cert-verify-name=" + x.NameCertVerify;
                 }
             }
+            if(tlssecure || !x.PublicKey.empty())
+                appendSurgeTlsExtras(proxy, x);
+            appendShadowTlsOptions(proxy, x, true);
             break;
         default:
             continue;
@@ -6064,7 +6140,7 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
                 continue;
             if(!x.UDPoverTCP.is_undef())
                 proxy += ",udp-over-tcp=" + x.UDPoverTCP.get_str();
-            appendLoonShadowTlsOptions(proxy, x);
+            appendShadowTlsOptions(proxy, x, false);
             break;
         case ProxyType::VMess:
             proxy = "VMess," + hostname + "," + port + "," + method + ",\"" + id + "\",over-tls=" + (tlssecure ? "true" : "false");
@@ -6115,13 +6191,13 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
                 proxy += ",tls-cert-sha256=" + x.Fingerprint;
             if(!x.TLSPubkeySha256.empty() && tlssecure)
                 proxy += ",tls-pubkey-sha256=" + x.TLSPubkeySha256;
-            appendLoonShadowTlsOptions(proxy, x);
+            appendShadowTlsOptions(proxy, x, false);
             break;
         case ProxyType::ShadowsocksR:
             proxy = "ShadowsocksR," + hostname + "," + port + "," + method + ",\"" + password + "\",protocol=" + protocol + ",protocol-param=" + protoparam + ",obfs=" + obfs + ",obfs-param=" + obfsparam;
             if(!udp.is_undef())
                 proxy += ",udp=" + std::string(udp.get() ? "true" : "false");
-            appendLoonShadowTlsOptions(proxy, x);
+            appendShadowTlsOptions(proxy, x, false);
             break;
         case ProxyType::HTTP:
             proxy = "http," + hostname + "," + port;
@@ -6129,7 +6205,7 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
                 proxy += "," + (username.find(',') != std::string::npos ? "\"" + username + "\"" : username) + ",\"" + password + "\"";
             if(!x.AlwaysUseConnect.is_undef())
                 proxy += ",always-use-connect=" + std::string(x.AlwaysUseConnect.get() ? "true" : "false");
-            appendLoonShadowTlsOptions(proxy, x);
+            appendShadowTlsOptions(proxy, x, false);
             break;
         case ProxyType::HTTPS:
             proxy = "https," + hostname + "," + port;
@@ -6148,7 +6224,7 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
                 proxy += ",tls-pubkey-sha256=" + x.TLSPubkeySha256;
             if(!x.AlwaysUseConnect.is_undef())
                 proxy += ",always-use-connect=" + std::string(x.AlwaysUseConnect.get() ? "true" : "false");
-            appendLoonShadowTlsOptions(proxy, x);
+            appendShadowTlsOptions(proxy, x, false);
             break;
         case ProxyType::Trojan:
             proxy = "Trojan," + hostname + "," + port + ",\"" + password + "\"";
@@ -6212,7 +6288,7 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
                 if(!x.TLSPubkeySha256.empty())
                     proxy += ",tls-pubkey-sha256=" + x.TLSPubkeySha256;
             }
-            appendLoonShadowTlsOptions(proxy, x);
+            appendShadowTlsOptions(proxy, x, false);
             break;
         case ProxyType::WireGuard:
             proxy = "WireGuard,interface-ip=" + x.SelfIP;
@@ -6308,7 +6384,7 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
                     proxy += ",tls-cert-sha256=" + x.Fingerprint;
                 if(!x.TLSPubkeySha256.empty() && tlssecure)
                     proxy += ",tls-pubkey-sha256=" + x.TLSPubkeySha256;
-                appendLoonShadowTlsOptions(proxy, x);
+                appendShadowTlsOptions(proxy, x, false);
             }
             else
             {
@@ -6372,7 +6448,7 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
                     proxy += ",tls-cert-sha256=" + x.Fingerprint;
                 if(!x.TLSPubkeySha256.empty() && tlssecure)
                     proxy += ",tls-pubkey-sha256=" + x.TLSPubkeySha256;
-                appendLoonShadowTlsOptions(proxy, x);
+                appendShadowTlsOptions(proxy, x, false);
             }
             break;
         case ProxyType::AnyTLS:
