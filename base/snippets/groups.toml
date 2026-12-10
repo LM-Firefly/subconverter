@@ -34,6 +34,7 @@ rule = [
     "[]🇦🇺 澳大利亚-延迟最低",
     "[]🇦🇺 澳大利亚-手动选择",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Proxy.png"
 
 [[custom_groups]]
 name = "🌍 国外媒体"
@@ -78,6 +79,7 @@ rule = [
     "[]🇻🇳 越南-Media",
     "[]🍖 默认代理",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/ForeignMedia.png"
 
 [[custom_groups]]
 name = "🎮 游戏服务"
@@ -115,6 +117,7 @@ rule = [
     "[]🇷🇺 俄罗斯-手动选择",
     "[]🍖 默认代理",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Game.png"
 
 [[custom_groups]]
 name = "🌏 大陆服务"
@@ -134,18 +137,21 @@ rule = [
     "[]🇸🇬 新加坡-手动选择",
     "[]🍖 默认代理",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Back.png"
 
 [[custom_groups]]
 name = "🚧 终末策略"
 type = "select"
 disable_udp = false
 rule = ["[]🔄 延迟最低", "[]🎯 直连服务", "[]🌏 大陆服务", "(灭霸)", "[]🍖 默认代理"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Final_2.png"
 
 [[custom_groups]]
 name = "📡 视频解析"
 type = "select"
 disable_udp = false
 rule = ["[]🎯 直连服务", "[]🔄 延迟最低", "[]🌏 大陆服务", "[]🇨🇳 大陆-延迟最低", "[]🍖 默认代理"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/StreamingCN.png"
 
 [[custom_groups]]
 name = "📺 哔哩哔哩"
@@ -169,6 +175,7 @@ rule = [
     "[]🌍 国外媒体",
     "[]🍖 默认代理",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/bilibili_3.png"
 
 [[custom_groups]]
 name = "🥝 爱奇艺"
@@ -217,6 +224,7 @@ rule = [
     "(🇨🇳)",
     "[]🍖 默认代理",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/iQIYI.png"
 
 [[custom_groups]]
 name = "🐷 网易音乐"
@@ -230,6 +238,7 @@ rule = [
     "(🇨🇳)",
     "[]🌏 大陆服务",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Netease_Music.png"
 
 [[custom_groups]]
 name = "💊 小米服务"
@@ -247,18 +256,21 @@ rule = [
     "[]🇨🇳 大陆-延迟最低",
     "[]🍖 默认代理",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Xiaomi.png"
 
 [[custom_groups]]
 name = "🐱 阿里巴巴"
 type = "select"
 disable_udp = false
 rule = ["[]🎯 直连服务", "(🇨🇳)", "[]🇨🇳 大陆-延迟最低", "[]🌏 大陆服务"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Alibaba.png"
 
 [[custom_groups]]
 name = "🍎 苹果服务"
 type = "select"
 disable_udp = false
 rule = ["[]🍖 默认代理", "[]🔄 延迟最低", "[]🎯 直连服务"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Apple.png"
 
 [[custom_groups]]
 name = "🙈 谷歌服务"
@@ -333,6 +345,7 @@ rule = [
     "[]🍱 冷门地区",
     "[]🌍 国外媒体",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Google.png"
 
 [[custom_groups]]
 name = "🐻 LineTV"
@@ -350,6 +363,7 @@ rule = [
     "[]🇯🇵 日本-手动选择",
     "[]🍖 默认代理",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/LineTV.png"
 
 [[custom_groups]]
 name = "🐼 微软服务"
@@ -386,6 +400,7 @@ rule = [
     "[]🍖 默认代理",
     "[]🎯 直连服务",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Microsoft.png"
 
 [[custom_groups]]
 name = "🎥 奈飞影视"
@@ -431,6 +446,7 @@ rule = [
     "[]🇻🇳 越南-Media",
     "[]🍖 默认代理",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Netflix.png"
 
 [[custom_groups]]
 name = "📲 电报消息"
@@ -463,6 +479,7 @@ rule = [
     "[]🍱 冷门地区",
     "[]🍖 默认代理",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Telegram.png"
 
 [[custom_groups]]
 name = "🎬 推趣影音"
@@ -495,6 +512,7 @@ rule = [
     "[]🍱 冷门地区",
     "[]🍖 默认代理",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Twitch.png"
 
 [[custom_groups]]
 name = "🤖 OpenAI"
@@ -540,36 +558,42 @@ rule = [
     "[]🇺🇦 乌克兰-Media",
     "[]🇻🇳 越南-Media",
 ]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/ChatGPT.png"
 
 # [[custom_groups]]
 # name = "⛔️ 广告服务"
 # type = "select"
 # disable_udp = true
 # rule = ["[]REJECT", "[]🎯 直连服务", "[]🍖 默认代理"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Advertising.png"
 
 [[custom_groups]]
 name = "🥥 DNS Improvement"
 type = "select"
 disable_udp = false
 rule = ["[]🎯 直连服务", "(🇨🇳)", "[]🔄 延迟最低", "[]🍖 默认代理"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Global.png"
 
 [[custom_groups]]
 name = "🚦 DMCA Sensitive"
 type = "select"
 disable_udp = false
 rule = ["[]🎯 直连服务", "[]🌏 大陆服务", "(灭霸)", "(BT下载)", "[]🇳🇱 荷兰-延迟最低", "[]🍖 默认代理"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Download.png"
 
 [[custom_groups]]
 name = "🕸️ 局域网服务"
 type = "select"
 disable_udp = false
 rule = ["[]🎯 直连服务", "[]🍖 默认代理"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/LocalLAN.png"
 
 [[custom_groups]]
 name = "🚀 SpeedTest"
 type = "select"
 disable_udp = false
 rule = ["[]🎯 直连服务", "[]🍖 默认代理", ".*"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Speedtest.png"
 
 [[custom_groups]]
 name = "🇨🇳 大陆-延迟最低"
@@ -580,6 +604,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/CN.svg"
 
 [[custom_groups]]
 name = "🇭🇰 香港-延迟最低"
@@ -590,12 +615,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/HK.svg"
 
 [[custom_groups]]
 name = "🇭🇰 香港-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇭🇰.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/HK.svg"
 
 [[custom_groups]]
 name = "🇲🇴 澳门-延迟最低"
@@ -606,12 +633,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/MO.svg"
 
 [[custom_groups]]
 name = "🇲🇴 澳门-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇲🇴.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/MO.svg"
 
 [[custom_groups]]
 name = "🇹🇼 台湾-延迟最低"
@@ -622,12 +651,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/TW.svg"
 
 [[custom_groups]]
 name = "🇹🇼 台湾-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇹🇼.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/TW.svg"
 
 [[custom_groups]]
 name = "🇺🇸 美国-延迟最低"
@@ -638,12 +669,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/US.svg"
 
 [[custom_groups]]
 name = "🇺🇸 美国-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇺🇸.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/US.svg"
 
 [[custom_groups]]
 name = "🇯🇵 日本-延迟最低"
@@ -654,12 +687,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/JP.svg"
 
 [[custom_groups]]
 name = "🇯🇵 日本-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇯🇵.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/JP.svg"
 
 [[custom_groups]]
 name = "🇰🇷 韩国-延迟最低"
@@ -670,12 +705,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/KR.svg"
 
 [[custom_groups]]
 name = "🇰🇷 韩国-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇰🇷.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/KR.svg"
 
 [[custom_groups]]
 name = "🇸🇬 新加坡-延迟最低"
@@ -686,12 +723,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/SG.svg"
 
 [[custom_groups]]
 name = "🇸🇬 新加坡-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇸🇬.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/SG.svg"
 
 [[custom_groups]]
 name = "🇷🇺 俄罗斯-延迟最低"
@@ -702,12 +741,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/RU.svg"
 
 [[custom_groups]]
 name = "🇷🇺 俄罗斯-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇷🇺.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/RU.svg"
 
 [[custom_groups]]
 name = "🇬🇧 英国-延迟最低"
@@ -718,12 +759,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/GB.svg"
 
 [[custom_groups]]
 name = "🇬🇧 英国-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇬🇧.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/GB.svg"
 
 [[custom_groups]]
 name = "🇫🇷 法国-延迟最低"
@@ -734,12 +777,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/FR.svg"
 
 [[custom_groups]]
 name = "🇫🇷 法国-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇫🇷.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/FR.svg"
 
 [[custom_groups]]
 name = "🇩🇪 德国-延迟最低"
@@ -750,12 +795,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/DE.svg"
 
 [[custom_groups]]
 name = "🇩🇪 德国-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇩🇪.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/DE.svg"
 
 [[custom_groups]]
 name = "🇳🇱 荷兰-延迟最低"
@@ -766,12 +813,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/NL.svg"
 
 [[custom_groups]]
 name = "🇳🇱 荷兰-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇳🇱.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/NL.svg"
 
 [[custom_groups]]
 name = "🇨🇦 加拿大-延迟最低"
@@ -782,12 +831,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/CA.svg"
 
 [[custom_groups]]
 name = "🇨🇦 加拿大-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇨🇦.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/CA.svg"
 
 [[custom_groups]]
 name = "🇦🇺 澳大利亚-延迟最低"
@@ -798,12 +849,14 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/AU.svg"
 
 [[custom_groups]]
 name = "🇦🇺 澳大利亚-手动选择"
 type = "select"
 disable_udp = false
 rule = ["(^🇦🇺.*(?!▷|回|转))", "[]REJECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/AU.svg"
 
 [[custom_groups]]
 name = "🔄 延迟最低"
@@ -830,6 +883,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Auto.png"
 
 [[custom_groups]]
 name = "🍱 冷门地区"
@@ -840,6 +894,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Area.png"
 
 [[custom_groups]]
 name = "🇭🇰 香港-Media"
@@ -850,6 +905,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/HK.svg"
 
 [[custom_groups]]
 name = "🇲🇴 澳门-Media"
@@ -860,6 +916,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/MO.svg"
 
 [[custom_groups]]
 name = "🇹🇼 台湾-Media"
@@ -870,6 +927,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/TW.svg"
 
 [[custom_groups]]
 name = "🇬🇧 英国-Media"
@@ -880,6 +938,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/GB.svg"
 
 [[custom_groups]]
 name = "🇫🇷 法国-Media"
@@ -890,6 +949,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/FR.svg"
 
 [[custom_groups]]
 name = "🇩🇪 德国-Media"
@@ -900,6 +960,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/DE.svg"
 
 [[custom_groups]]
 name = "🇨🇦 加拿大-Media"
@@ -910,6 +971,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/CA.svg"
 
 [[custom_groups]]
 name = "🇺🇸 美国-Media"
@@ -920,6 +982,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/US.svg"
 
 [[custom_groups]]
 name = "🇯🇵 日本-Media"
@@ -930,6 +993,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/JP.svg"
 
 [[custom_groups]]
 name = "🇸🇬 新加坡-Media"
@@ -940,6 +1004,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/SG.svg"
 
 [[custom_groups]]
 name = "🇰🇷 韩国-Media"
@@ -950,6 +1015,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/KR.svg"
 
 [[custom_groups]]
 name = "🇷🇺 俄罗斯-Media"
@@ -960,6 +1026,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/RU.svg"
 
 [[custom_groups]]
 name = "🇮🇳 印度-Media"
@@ -970,6 +1037,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/IN.svg"
 
 [[custom_groups]]
 name = "🇦🇷 阿根廷-Media"
@@ -980,6 +1048,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/AR.svg"
 
 [[custom_groups]]
 name = "🇦🇹 奥地利-Media"
@@ -990,6 +1059,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/AT.svg"
 
 [[custom_groups]]
 name = "🇦🇿 阿塞拜疆-Media"
@@ -1000,6 +1070,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/AZ.svg"
 
 [[custom_groups]]
 name = "🇧🇬 保加利亚-Media"
@@ -1010,6 +1081,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/BG.svg"
 
 [[custom_groups]]
 name = "🇧🇷 巴西-Media"
@@ -1020,6 +1092,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/BR.svg"
 
 [[custom_groups]]
 name = "🇨🇭 瑞士-Media"
@@ -1030,6 +1103,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/CH.svg"
 
 [[custom_groups]]
 name = "🇨🇱 智利-Media"
@@ -1040,6 +1114,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/CL.svg"
 
 [[custom_groups]]
 name = "🇨🇴 哥伦比亚-Media"
@@ -1050,6 +1125,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/CO.svg"
 
 [[custom_groups]]
 name = "🇨🇿 捷克-Media"
@@ -1060,6 +1136,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/CZ.svg"
 
 [[custom_groups]]
 name = "🇪🇬 埃及-Media"
@@ -1070,6 +1147,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/EG.svg"
 
 [[custom_groups]]
 name = "🇪🇸 西班牙-Media"
@@ -1080,6 +1158,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/ES.svg"
 
 [[custom_groups]]
 name = "🇫🇮 芬兰-Media"
@@ -1090,6 +1169,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/FI.svg"
 
 [[custom_groups]]
 name = "🇮🇱 以色列-Media"
@@ -1100,6 +1180,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/IL.svg"
 
 [[custom_groups]]
 name = "🇱🇻 拉脱维亚-Media"
@@ -1110,6 +1191,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/LV.svg"
 
 [[custom_groups]]
 name = "🇲🇾 马来西亚-Media"
@@ -1120,6 +1202,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/MY.svg"
 
 [[custom_groups]]
 name = "🇦🇺 澳大利亚-Media"
@@ -1130,6 +1213,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/AU.svg"
 
 [[custom_groups]]
 name = "🇳🇱 荷兰-Media"
@@ -1140,6 +1224,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/NL.svg"
 
 [[custom_groups]]
 name = "🇵🇰 巴基斯坦-Media"
@@ -1150,6 +1235,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/PK.svg"
 
 [[custom_groups]]
 name = "🇵🇱 波兰-Media"
@@ -1160,6 +1246,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/PL.svg"
 
 [[custom_groups]]
 name = "🇹🇭 泰国-Media"
@@ -1170,6 +1257,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/TH.svg"
 
 [[custom_groups]]
 name = "🇹🇷 土耳其-Media"
@@ -1180,6 +1268,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/TR.svg"
 
 [[custom_groups]]
 name = "🇺🇦 乌克兰-Media"
@@ -1190,6 +1279,7 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/UA.svg"
 
 [[custom_groups]]
 name = "🇻🇳 越南-Media"
@@ -1200,27 +1290,32 @@ url = "https://connectivitycheck.gstatic.com/generate_204"
 interval = 180
 tolerance = 20
 lazy = true
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/VN.svg"
 
 [[custom_groups]]
 name = "🎯 直连服务"
 type = "select"
 disable_udp = false
 rule = ["[]DIRECT"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Direct.png"
 
 [[custom_groups]]
 name = "🍥 政府网站"
 type = "select"
 disable_udp = false
 rule = ["[]🎯 直连服务", "[]🌏 大陆服务"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/region-flags/CN.svg"
 
 [[custom_groups]]
 name = "☠️ 软件验证"
 type = "select"
 disable_udp = false
 rule = ["[]REJECT", "[]🎯 直连服务", "[]🍖 默认代理"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Lock.png"
 
 [[custom_groups]]
 name = "⏰ 时间校准"
 type = "select"
 disable_udp = false
 rule = ["[]🎯 直连服务"]
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Clock.png"

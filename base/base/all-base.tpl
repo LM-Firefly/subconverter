@@ -278,6 +278,8 @@ keyword-filter=(null)
 [Proxy]
 
 [Proxy Group]
+# Policy group icon is written as an "icon-url" parameter (Surge Mac 6.5.0+), e.g.:
+# Group = select, DIRECT, icon-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Proxy.png
 
 [Rule]
 
@@ -331,6 +333,8 @@ ssid-trigger = "Ccccccc":DIRECT,"cellular":RULE,"default":RULE
 [Remote Filter]
 
 [Proxy Group]
+# Policy group icon is written as an "img-url" parameter in Loon, e.g.:
+# Group = select, DIRECT, img-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Proxy.png
 
 [Rule]
 
