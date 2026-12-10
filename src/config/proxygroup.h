@@ -3,6 +3,56 @@
 
 #include "def.h"
 
+// Policy group icon syntax per format:
+//   Clash (mihomo):  proxy-group field  icon: <url>
+//   Surge:           group parameter   icon-url=<url>   (Surge Mac 6.5.0+)
+//   Loon:            group parameter   img-url=<url>
+//   QuantumultX:     policy parameter  img-url=<url>
+// subconverter custom group definitions accept any of the spellings above,
+// either as a trailing parameter or as a pseudo rule "!!ICON=<url>".
+namespace group_icon
+{
+    inline String normalize(const String &value)
+    {
+        String icon = trimWhitespace(value, true, true);
+        if(icon.size() >= 2 && ((icon.front() == '"' && icon.back() == '"') || (icon.front() == '\'' && icon.back() == '\'')))
+            icon = trimWhitespace(icon.substr(1, icon.size() - 2), true, true);
+        return icon;
+    }
+
+    // Parse a "key=value" token (icon=, icon-url=, img-url=, !!ICON=, ...).
+    // Returns true when the token carries an icon and the value is not empty.
+    inline bool parseToken(const String &token, String &icon)
+    {
+        String content = trimWhitespace(token, true, true);
+        String::size_type pos = content.find('=');
+        if(pos == String::npos)
+            return false;
+        String key = toLower(trimWhitespace(content.substr(0, pos), true, true));
+        if(key == "icon" || key == "icon-url" || key == "img-url" || key == "!!icon" || key == "!!icon-url" || key == "!!img-url")
+        {
+            String value = normalize(content.substr(pos + 1));
+            if(value.empty())
+                return false;
+            icon = std::move(value);
+            return true;
+        }
+        return false;
+    }
+
+    // Extract the icon sentinel from a comma separated parameter list.
+    inline String extract(const String &params)
+    {
+        String icon;
+        for(const String &item : split(params, ","))
+        {
+            if(parseToken(item, icon))
+                return icon;
+        }
+        return "";
+    }
+}
+
 enum class ProxyGroupType
 {
     Select,
@@ -28,6 +78,7 @@ struct ProxyGroupConfig
     StrArray Proxies;
     StrArray UsingProvider;
     String Url;
+    String Icon; // policy group icon URL, empty when the group has no icon
     Integer Interval = 0;
     Integer Timeout = 0;
     Integer Tolerance = 0;
