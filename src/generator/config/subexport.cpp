@@ -4,6 +4,7 @@
 #include <cmath>
 #include <climits>
 #include <cctype>
+#include <map>
 #include <unordered_set>
 
 #include "config/regmatch.h"
@@ -3220,6 +3221,31 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
     else
         yamlnode["Proxy"] = proxies;
 
+    // Collect icons of existing policy groups in the base config, so that a group
+    // regenerated under the same name keeps its icon (previously icons were dropped).
+    std::map<std::string, std::string> original_group_icons;
+    for(const char *section_name : {"proxy-groups", "Proxy Group"})
+    {
+        YAML::Node groups = yamlnode[section_name];
+        if(!groups || !groups.IsSequence())
+            continue;
+        for(auto group : groups)
+        {
+            if(!group.IsMap() || !group["name"] || !group["name"].IsScalar())
+                continue;
+            std::string icon;
+            if(group["icon"] && group["icon"].IsScalar())
+                icon = group["icon"].as<std::string>();
+            else if(group["icon-url"] && group["icon-url"].IsScalar())
+                icon = group["icon-url"].as<std::string>();
+            else if(group["img-url"] && group["img-url"].IsScalar())
+                icon = group["img-url"].as<std::string>();
+            icon = group_icon::normalize(icon);
+            std::string name = group["name"].as<std::string>();
+            if(!icon.empty() && original_group_icons.find(name) == original_group_icons.end())
+                original_group_icons[name] = std::move(icon);
+        }
+    }
 
     for(const ProxyGroupConfig &x : extra_proxy_group)
     {
@@ -3231,6 +3257,15 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
             singlegroup["type"] = "url-test";
         else
             singlegroup["type"] = x.TypeStr();
+        std::string icon_url = x.Icon;
+        if(icon_url.empty())
+        {
+            auto icon_iter = original_group_icons.find(x.Name);
+            if(icon_iter != original_group_icons.end())
+                icon_url = icon_iter->second;
+        }
+        if(!icon_url.empty())
+            singlegroup["icon"] = icon_url;
 
         switch(x.Type)
         {
@@ -4172,6 +4207,27 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
     ini.set_current_section("Proxy Group");
     ini.get_items(original_groups);
     ini.erase_section();
+
+    // Surge uses "icon-url", while Loon/QuantumultX use "img-url". Both spellings are
+    // accepted here so that a base config written for the sibling format keeps its icons.
+    std::map<std::string, std::string> original_group_icons;
+    for(const auto &item : original_groups)
+    {
+        std::string icon = group_icon::extract(item.second);
+        std::string name = trim(item.first);
+        if(!icon.empty() && original_group_icons.find(name) == original_group_icons.end())
+            original_group_icons[name] = std::move(icon);
+    }
+    auto resolveGroupIcon = [&original_group_icons](const ProxyGroupConfig &group) -> std::string
+    {
+        if(!group.Icon.empty())
+            return group.Icon;
+        auto iter = original_group_icons.find(group.Name);
+        return iter == original_group_icons.end() ? "" : iter->second;
+    };
+    // Surfboard shares this generator but does not document group icon support.
+    const bool group_icon_supported = surge_ver != -3;
+
     for(const ProxyGroupConfig &x : extra_proxy_group)
     {
         string_array filtered_nodelist;
@@ -4191,6 +4247,12 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
         case ProxyGroupType::SSID:
             group = x.TypeStr() + ",default=" + x.Proxies[0] + ",";
                 group += join(x.Proxies.begin() + 1, x.Proxies.end(), ",");
+            if(group_icon_supported)
+            {
+                std::string icon_url = resolveGroupIcon(x);
+                if(!icon_url.empty())
+                    group += ",icon-url=" + icon_url;
+            }
                 ini.set("{NONAME}", x.Name + " = " + group); //insert order
             continue;
         default:
@@ -4231,16 +4293,11 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                 group += ",evaluate-before-use=" + x.EvaluateBeforeUse.get_str();
         }
 
-        auto iter = original_groups.find(x.Name);
-        if(iter != original_groups.end())
+        if(group_icon_supported)
         {
-            string_array vArray = split(iter->second, ",");
-            if(vArray.size() > 1)
-            {
-                std::string content = trim(vArray[vArray.size() - 1]);
-                if(content.find("icon-url") == 0)
-                    group += "," + content;
-            }
+            std::string icon_url = resolveGroupIcon(x);
+            if(!icon_url.empty())
+                group += ",icon-url=" + icon_url;
         }
 
         ini.set("{NONAME}", x.Name + " = " + group); //insert order
@@ -5751,6 +5808,27 @@ void proxyToQuanX(std::vector<Proxy> &nodes, INIReader &ini, std::vector<Ruleset
     ini.get_items(original_groups);
     ini.erase_section();
 
+    // QuantumultX spells the icon "img-url"; "icon-url" is accepted as a fallback.
+    std::map<std::string, std::string> original_group_icons;
+    for(const auto &item : original_groups)
+    {
+        const std::string &data = item.second;
+        std::string::size_type cpos = data.find(',');
+        if(cpos == std::string::npos)
+            continue;
+        std::string icon = group_icon::extract(data);
+        std::string name = trim(data.substr(0, cpos));
+        if(!icon.empty() && original_group_icons.find(name) == original_group_icons.end())
+            original_group_icons[name] = std::move(icon);
+    }
+    auto resolveGroupIcon = [&original_group_icons](const ProxyGroupConfig &group) -> std::string
+    {
+        if(!group.Icon.empty())
+            return group.Icon;
+        auto iter = original_group_icons.find(group.Name);
+        return iter == original_group_icons.end() ? "" : iter->second;
+    };
+
     for(const ProxyGroupConfig &x : extra_proxy_group)
     {
         std::string type;
@@ -5791,25 +5869,6 @@ void proxyToQuanX(std::vector<Proxy> &nodes, INIReader &ini, std::vector<Ruleset
                 type = "static";
         }
 
-        auto iter = std::find_if(original_groups.begin(), original_groups.end(), [&](const string_multimap::value_type &n)
-        {
-            std::string groupdata = n.second;
-            std::string::size_type cpos = groupdata.find(',');
-            if(cpos != std::string::npos)
-                return trim(groupdata.substr(0, cpos)) == x.Name;
-            else
-                return false;
-        });
-        if(iter != original_groups.end())
-        {
-            string_array vArray = split(iter->second, ",");
-            if(vArray.size() > 1)
-            {
-                if(trim(vArray[vArray.size() - 1]).find("img-url") == 0)
-                    filtered_nodelist.emplace_back(trim(vArray[vArray.size() - 1]));
-            }
-        }
-
         std::string proxies = join(filtered_nodelist, ", ");
 
         std::string singlegroup = type + "=" + x.Name + ", " + proxies;
@@ -5818,6 +5877,11 @@ void proxyToQuanX(std::vector<Proxy> &nodes, INIReader &ini, std::vector<Ruleset
             singlegroup += ", check-interval=" + std::to_string(x.Interval);
             if(x.Tolerance > 0)
                 singlegroup += ", tolerance=" + std::to_string(x.Tolerance);
+        }
+        {
+            std::string icon_url = resolveGroupIcon(x);
+            if(!icon_url.empty())
+                singlegroup += ", img-url=" + icon_url;
         }
         ini.set("{NONAME}", singlegroup);
     }
@@ -6584,6 +6648,24 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
     ini.get_items(original_groups);
     ini.erase_section();
 
+    // Loon spells the icon "img-url"; "icon-url" (Surge spelling) is accepted as a
+    // fallback so a Surge-style base config keeps its icons.
+    std::map<std::string, std::string> original_group_icons;
+    for(const auto &item : original_groups)
+    {
+        std::string icon = group_icon::extract(item.second);
+        std::string name = trim(item.first);
+        if(!icon.empty() && original_group_icons.find(name) == original_group_icons.end())
+            original_group_icons[name] = std::move(icon);
+    }
+    auto resolveGroupIcon = [&original_group_icons](const ProxyGroupConfig &group) -> std::string
+    {
+        if(!group.Icon.empty())
+            return group.Icon;
+        auto iter = original_group_icons.find(group.Name);
+        return iter == original_group_icons.end() ? "" : iter->second;
+    };
+
     for(const ProxyGroupConfig &x : extra_proxy_group)
     {
         string_array filtered_nodelist;
@@ -6601,6 +6683,11 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
                 continue;
             group = x.TypeStr() + ",default=" + x.Proxies[0] + ",";
             group += join(x.Proxies.begin() + 1, x.Proxies.end(), ",");
+            {
+                std::string icon_url = resolveGroupIcon(x);
+                if(!icon_url.empty())
+                    group += ",img-url=" + icon_url;
+            }
                 ini.set("{NONAME}", x.Name + " = " + group); //insert order
             continue;
         default:
@@ -6612,21 +6699,6 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
 
         if(filtered_nodelist.empty())
             filtered_nodelist.emplace_back("DIRECT");
-
-        auto iter = std::find_if(original_groups.begin(), original_groups.end(), [&](const string_multimap::value_type &n)
-        {
-            return trim(n.first) == x.Name;
-        });
-
-        if(iter != original_groups.end())
-        {
-            string_array vArray = split(iter->second, ",");
-            if(vArray.size() > 1)
-            {
-                if(trim(vArray[vArray.size() - 1]).find("img-url") == 0)
-                    filtered_nodelist.emplace_back(trim(vArray[vArray.size() - 1]));
-            }
-        }
 
         group = x.TypeStr() + ",";
         /*
@@ -6650,6 +6722,12 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
             }
             if(x.Type == ProxyGroupType::Fallback)
                 group += ",max-timeout=" + std::to_string(x.Timeout);
+        }
+
+        {
+            std::string icon_url = resolveGroupIcon(x);
+            if(!icon_url.empty())
+                group += ",img-url=" + icon_url;
         }
 
         ini.set("{NONAME}", x.Name + " = " + group); //insert order

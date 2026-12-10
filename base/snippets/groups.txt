@@ -11,3 +11,5 @@
 🎯 全球直连`select`[]DIRECT
 🛑 全球拦截`select`[]REJECT`[]DIRECT
 🐟 漏网之鱼`select`[]🔰 节点选择`[]🎯 全球直连`[]♻️ 自动选择`.*
+;Optional policy group icon (icon=, icon-url=, img-url= or !!ICON=), e.g.:
+;🎯 全球直连`select`[]DIRECT`icon-url=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Direct.png

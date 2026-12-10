@@ -184,6 +184,12 @@ void readGroup(YAML::Node node, string_array &dest, bool scope_limit = true)
         std::string url = "http://www.gstatic.com/generate_204", interval = "300", tolerance, timeout;
         object["name"] >>= name;
         object["type"] >>= type;
+        std::string icon;
+        object["icon"] >>= icon;
+        if(icon.empty())
+            object["icon-url"] >>= icon;
+        if(icon.empty())
+            object["img-url"] >>= icon;
         tempArray.emplace_back(name);
         tempArray.emplace_back(type);
         object["url"] >>= url;
@@ -208,6 +214,8 @@ void readGroup(YAML::Node node, string_array &dest, bool scope_limit = true)
             tempArray.emplace_back(url);
             tempArray.emplace_back(interval + "," + timeout + "," + tolerance);
         }
+        if(!icon.empty())
+            tempArray.emplace_back("icon-url=" + icon);
 
         std::string strLine = join(tempArray, "`");
         dest.emplace_back(std::move(strLine));
