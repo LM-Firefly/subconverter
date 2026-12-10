@@ -398,13 +398,17 @@ void openvpnConstruct(Proxy &node, const std::string &group, const std::string &
 void hysteriaConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &ports, const std::string &protocol, const std::string &obfs_protocol, const std::string &up, const std::string &up_speed, const std::string &down, const std::string &down_speed, const std::string &auth, const std::string &auth_str, const std::string &obfs, const std::string &sni, const std::string &fingerprint, const std::string &ca, const std::string &ca_str, const std::string &recv_window_conn, const std::string &recv_window, const std::string &disable_mtu_discovery, const std::string &hop_interval, const std::vector<std::string> &alpnList, const std::string &alpn, tribool tfo, tribool scv, const std::string &underlying_proxy)
 {
     commonConstruct(node, ProxyType::Hysteria, group, remarks, server, port, tribool(), tfo, scv, tribool(), underlying_proxy);
+    node.TLSSecure = true; // Hysteria always runs over QUIC TLS
     node.Ports = ports;
     node.Protocol = protocol;
     node.OBFSParam = obfs_protocol;
     if (!up.empty())
     {
         if (up.length() > 4 && up.find("bps") == up.length() - 3)
+        {
             node.Up = up;
+            node.UpSpeed = to_int(regReplace(up, " ?(\\w*bps)", ""));
+        }
         else
         {
             node.UpSpeed = to_int(up);
@@ -420,7 +424,10 @@ void hysteriaConstruct(Proxy &node, const std::string &group, const std::string 
     if (!down.empty())
     {
         if (down.length() > 4 && down.find("bps") == down.length() - 3)
+        {
             node.Down = down;
+            node.DownSpeed = to_int(regReplace(down, " ?(\\w*bps)", ""));
+        }
         else
         {
             node.DownSpeed = to_int(down);
@@ -455,6 +462,7 @@ void hysteriaConstruct(Proxy &node, const std::string &group, const std::string 
 void hysteria2Construct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &ports, const std::string &up, const std::string &down, const std::string &password, const std::string &auth, const std::string &obfs, const std::string &obfs_password, const std::string &sni, const std::string &fingerprint, const std::string &ca, const std::string &ca_str, const std::string &cwnd, const std::string &hop_interval, const std::string &ech_enable, const std::string &ech_config, const std::string &initial_stream_receive_window, const std::string &max_stream_receive_window, const std::string &initial_connection_receive_window, const std::string &max_connection_receive_window, tribool udp, tribool tfo, tribool scv, const std::string &underlying_proxy, const std::vector<std::string> &alpnList, uint32_t obfs_min_packet_size, uint32_t obfs_max_packet_size, uint32_t udp_mtu, tribool realm_enable, const std::string &realm_server_url, const std::string &realm_token, const std::string &realm_id, const std::vector<std::string> &realm_stun_servers, const std::string &realm_sni, tribool realm_skip_cert_verify, const std::string &realm_fingerprint, const std::string &realm_certificate, const std::string &realm_private_key, const std::vector<std::string> &realm_alpn_list)
 {
     commonConstruct(node, ProxyType::Hysteria2, group, remarks, server, port, udp, tfo, scv, tribool(), underlying_proxy);
+    node.TLSSecure = true; // Hysteria2 always runs over QUIC TLS
     if(!up.empty())
     {
         if(up.find("bps") != std::string::npos || up.find("Mbps") != std::string::npos || up.find("Kbps") != std::string::npos || up.find("Gbps") != std::string::npos)
@@ -562,6 +570,7 @@ void masqueConstruct(Proxy &node, const std::string &group, const std::string &r
 void TUICConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &uuid, const std::string &password, const std::string &ip, const std::string &heartbeat_interval, const std::string &alpn, const std::string &disable_sni, const std::string &reduce_rtt, const std::string &request_timeout, const std::string &udp_relay_mode, const std::string &congestion_controller, const std::string &max_udp_relay_packet_size, const std::string &max_open_streams, const std::string &sni, const std::string &fast_open, const std::string &token, const std::string &version, tribool tfo, tribool scv, const std::string &underlying_proxy, tribool udp_over_stream, int udp_over_stream_version, const std::string &cwnd, const std::string &recv_window_conn, const std::string &recv_window, tribool disable_mtu_discovery, const std::string &max_datagram_frame_size)
 {
     commonConstruct(node, ProxyType::TUIC, group, remarks, server, port, tribool(), tfo, scv, tribool(), underlying_proxy);
+        node.TLSSecure = true; // TUIC always runs over QUIC TLS
         node.Password = password;
         node.UUID = uuid;
         node.IP = ip;
@@ -605,6 +614,7 @@ void gostRelayConstruct(Proxy &node, const std::string &group, const std::string
 void anyTLSConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &password, const std::string &sni, const std::vector<std::string> &alpnList, const std::string &fingerprint, const std::string &idle_session_check_interval, const std::string &idle_session_timeout, const std::string &min_idle_session, tribool tfo, tribool scv, tribool tls13, const std::string &underlying_proxy, const std::string &padding_scheme, const std::string &ip_version, tribool reuse, tribool udp)
 {
     commonConstruct(node, ProxyType::AnyTLS, group, remarks, server, port, tribool(), tfo, scv, tls13, underlying_proxy);
+        node.TLSSecure = true; // AnyTLS always runs over TLS
         node.Password = password;
         node.SNI = sni;
         if(!alpnList.empty())
@@ -930,10 +940,18 @@ void explodeVmess(std::string vmess, Proxy &node)
         break;
     }
     add = trim(add);
-    // Parse alpn list
+    // Parse alpn list (comma separated inside the JSON string)
     std::vector<std::string> alpnList;
     if(!alpn.empty())
-        alpnList.push_back(alpn);
+    {
+        auto alpn_parts = split(alpn, ",");
+        for(const auto &part : alpn_parts)
+        {
+            std::string value = trim(part);
+            if(!value.empty())
+                alpnList.push_back(value);
+        }
+    }
     // Convert string booleans to tribool
     tribool udp = udp_str == "true" || udp_str == "1" ? tribool(true) : (udp_str == "false" || udp_str == "0" ? tribool(false) : tribool());
     tribool tfo = tfo_str == "true" || tfo_str == "1" ? tribool(true) : (tfo_str == "false" || tfo_str == "0" ? tribool(false) : tribool());
@@ -1638,7 +1656,7 @@ void explodeTrojan(std::string trojan, Proxy &node)
         remark = server + ":" + port;
     if(group.empty())
         group = TROJAN_DEFAULT_GROUP;
-    std::string alpn = getUrlArg(addition, "alpn");
+    std::string alpn = urlDecode(getUrlArg(addition, "alpn"));
     std::vector<std::string> alpnList;
     if(!alpn.empty())
     {
@@ -3736,14 +3754,7 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
             if(singleproxy["reality-opts"].IsDefined())
             {
                 if(singleproxy["reality-opts"]["servername"].IsDefined())
-                {
-                    singleproxy["reality-opts"]["servername"] >>= host;
-                    sni = host;
-                }
-                else
-                {
-                    host = singleproxy["sni"].IsDefined() ? safe_as<std::string>(singleproxy["sni"]) : safe_as<std::string>(singleproxy["servername"]);
-                }
+                    singleproxy["reality-opts"]["servername"] >>= sni;
                 singleproxy["reality-opts"]["public-key"] >>= public_key;
                 singleproxy["reality-opts"]["short-id"] >>= short_id;
                 if(singleproxy["reality-opts"]["support-x25519mlkem768"].IsDefined())
@@ -4495,10 +4506,18 @@ void explodeStdVMess(std::string vmess, Proxy &node)
     }
     if(remarks.empty())
         remarks = add + ":" + port;
-    alpn = getUrlArg(addition, "alpn");
+    alpn = urlDecode(getUrlArg(addition, "alpn"));
     std::vector<std::string> alpnList;
     if(!alpn.empty())
-        alpnList.push_back(alpn);
+    {
+        auto alpn_parts = split(alpn, ",");
+        for(const auto &part : alpn_parts)
+        {
+            std::string value = trim(part);
+            if(!value.empty())
+                alpnList.push_back(value);
+        }
+    }
     // Extended parameters
     sni = getUrlArg(addition, "sni");
     if(sni.empty())
@@ -4689,23 +4708,23 @@ void explodeStdWireguard(std::string wg, Proxy &node)
     }
     if(regGetMatch(wg, R"(^([^@]+)@([^:]+):(\d+)$)", 4, 0, &pubkey, &host, &port) != 0)
         return;
-    // parse optional query parameters
-    privkey = getUrlArg(addition, "private-key");
-    selfip = getUrlArg(addition, "self-ip");
-    selfipv6 = getUrlArg(addition, "self-ip-v6");
-    psk = getUrlArg(addition, "preshared-key");
-    dns = getUrlArg(addition, "dns");
+    // parse optional query parameters (values are percent-encoded per RFC 3986)
+    privkey = urlDecode(getUrlArg(addition, "private-key"));
+    selfip = urlDecode(getUrlArg(addition, "self-ip"));
+    selfipv6 = urlDecode(getUrlArg(addition, "self-ip-v6"));
+    psk = urlDecode(getUrlArg(addition, "preshared-key"));
+    dns = urlDecode(getUrlArg(addition, "dns"));
     mtu = getUrlArg(addition, "mtu");
     keepalive = getUrlArg(addition, "keepalive");
-    allowed_ips = getUrlArg(addition, "allowed-ips");
-    client_id = getUrlArg(addition, "client-id");
-    dialer_proxy = getUrlArg(addition, "dialer-proxy");
+    allowed_ips = urlDecode(getUrlArg(addition, "allowed-ips"));
+    client_id = urlDecode(getUrlArg(addition, "client-id"));
+    dialer_proxy = urlDecode(getUrlArg(addition, "dialer-proxy"));
     std::string udp_str = getUrlArg(addition, "udp");
     if(!udp_str.empty())
         udp = tribool(udp_str == "true" || udp_str == "1");
     string_array dns_arr = split(dns, ",");
-    string_array reserved_arr = split(getUrlArg(addition, "reserved"), ",");
-    string_array peers_arr = split(getUrlArg(addition, "peers"), ",");
+    string_array reserved_arr = split(urlDecode(getUrlArg(addition, "reserved")), ",");
+    string_array peers_arr = split(urlDecode(getUrlArg(addition, "peers")), ",");
     if(!allowed_ips.empty())
         node.AllowedIPs = allowed_ips;
 
@@ -5086,8 +5105,7 @@ void explodeStdTUIC(std::string TUIC, Proxy &node)
     std::string udp_relay_mode, congestion_controller, max_udp_relay_packet_size, max_open_streams;
     std::string alpn, sni, fast_open, remarks, addition;
     tribool tfo, scv;
-    std::string tuic = TUIC;
-    tuic = tuic.substr(7);
+    TUIC = regReplace(TUIC, "^tuic://", "");
     string_size pos;
     pos = TUIC.rfind("#");
     if(pos != TUIC.npos)
@@ -5527,12 +5545,16 @@ void explodeStdVLESS(std::string vless, Proxy &node)
         }
         if(net == "raw")
             net = "tcp";
-        alpn = getUrlArg(addition, "alpn");
+        alpn = urlDecode(getUrlArg(addition, "alpn"));
         if(!alpn.empty())
         {
             auto alpn_parts = split(alpn, ",");
             for(const auto &part : alpn_parts)
-                alpnList.push_back(trim(part));
+            {
+                std::string value = trim(part);
+                if(!value.empty())
+                    alpnList.push_back(value);
+            }
         }
         // pcs/hpkp pin the server certificate; fp is the uTLS client fingerprint
         fingerprint = getUrlArg(addition, "pcs");
