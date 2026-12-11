@@ -230,20 +230,21 @@ static void appendShadowTlsOptions(std::string &proxy, const Proxy &x, bool surg
 
 // TLS ClientHello extras shared by Surge TLS-based policies (see the Surge TLS manual).
 // client-fingerprint is named after the client version: auto / apple-26 / chromium-155 / none.
+// Surge understands only those four spellings, so any other profile (firefox, ...) falls back to auto.
 static void appendSurgeTlsExtras(std::string &proxy, const Proxy &x)
 {
     if(!x.ClientFingerprint.empty())
     {
         const std::string fp = toLower(x.ClientFingerprint);
-        std::string value = x.ClientFingerprint;
-        if(fp == "safari" || fp == "ios" || fp == "macos" || fp == "apple" || fp == "webkit"
+        std::string value = "auto";
+        if(fp == "none")
+            value = "none";
+        else if(fp == "safari" || fp == "ios" || fp == "macos" || fp == "apple" || fp == "webkit"
             || fp == "safari-ios18" || fp == "safari-ios-26" || fp == "apple-26")
             value = "apple-26";
         else if(fp == "chrome" || fp == "chromium" || fp == "chrome147" || fp == "edge" || fp == "brave"
             || fp == "vivaldi" || fp == "qq" || fp == "360" || fp == "android" || fp == "chromium-155")
             value = "chromium-155";
-        else if(fp == "random")
-            value = "auto";
         proxy += ", client-fingerprint=" + value;
     }
     if(!x.EchConfig.empty())
@@ -5566,6 +5567,15 @@ void proxyToQuanX(std::vector<Proxy> &nodes, INIReader &ini, std::vector<Ruleset
                 if(!x.AlpnList.empty())
                     proxyStr += ", tls-alpn=" + alpnListToHex(x.AlpnList);
             }
+            if(!x.UDPoverTCP.is_undef() && x.UDPoverTCP.get())
+            {
+                if(x.UDPOverTCPVersion == 1)
+                    proxyStr += ", udp-over-tcp=sp.v1";
+                else if(x.UDPOverTCPVersion == 2)
+                    proxyStr += ", udp-over-tcp=sp.v2";
+                else
+                    proxyStr += ", udp-over-tcp=true";
+            }
             break;
         case ProxyType::ShadowsocksR:
             proxyStr = "shadowsocks = " + hostname + ":" + port + ", method=" + method + ", password=" + password + ", ssr-protocol=" + protocol;
@@ -5755,15 +5765,15 @@ void proxyToQuanX(std::vector<Proxy> &nodes, INIReader &ini, std::vector<Ruleset
                 proxyStr += ", tls-host=" + x.SNI;
             else if(!host.empty())
                 proxyStr += ", tls-host=" + host;
-            if(!x.Up.empty())
-                proxyStr += ", upload-bandwidth=" + x.Up;
-            else if(x.UpSpeed > 0)
-                proxyStr += ", upload-bandwidth=" + std::to_string(x.UpSpeed);
-            if(!x.Down.empty())
-                proxyStr += ", download-bandwidth=" + x.Down;
-            else if(x.DownSpeed > 0)
+            if(x.DownSpeed > 0)
                 proxyStr += ", download-bandwidth=" + std::to_string(x.DownSpeed);
-            if(toLower(x.OBFS) == "salamander" && !x.OBFSParam.empty())
+            else if(!x.Down.empty())
+                proxyStr += ", download-bandwidth=" + x.Down;
+            if(!x.GeckoPassword.empty())
+                proxyStr += ", gecko-password=" + x.GeckoPassword;
+            else if(toLower(x.OBFS) == "gecko" && !x.OBFSParam.empty())
+                proxyStr += ", gecko-password=" + x.OBFSParam;
+            else if(toLower(x.OBFS) == "salamander" && !x.OBFSParam.empty())
                 proxyStr += ", salamander-password=" + x.OBFSParam;
             if(!x.Ports.empty())
                 proxyStr += ", port-hopping=" + x.Ports;
@@ -5797,6 +5807,36 @@ void proxyToQuanX(std::vector<Proxy> &nodes, INIReader &ini, std::vector<Ruleset
                 proxyStr += ", tls-pubkey-sha256=" + x.TLSPubkeySha256;
             if(!x.AlpnList.empty())
                 proxyStr += ", tls-alpn=" + alpnListToHex(x.AlpnList);
+            break;
+        case ProxyType::Mieru:
+            // Quantumult X mieru: single TCP endpoint only, no port hopping and no UDP transport
+            if(x.Port == 0 || !x.Ports.empty() || !x.PortRange.empty() || toLower(transproto) != "tcp")
+                continue;
+            proxyStr = "mieru = " + hostname + ":" + port + ", username=" + username + ", password=" + password;
+            if(tlssecure)
+            {
+                proxyStr += ", over-tls=true";
+                if(!sni.empty())
+                    proxyStr += ", tls-host=" + sni;
+                else if(!x.ServerName.empty())
+                    proxyStr += ", tls-host=" + x.ServerName;
+                else if(!host.empty())
+                    proxyStr += ", tls-host=" + host;
+                if(!publickey.empty())
+                {
+                    proxyStr += ", reality-base64-pubkey=" + publickey;
+                    if(!shortid.empty())
+                        proxyStr += ", reality-hex-shortid=" + shortid;
+                }
+                if(!x.Fingerprint.empty())
+                    proxyStr += ", tls-cert-sha256=" + x.Fingerprint;
+                if(!x.TLSPubkeySha256.empty())
+                    proxyStr += ", tls-pubkey-sha256=" + x.TLSPubkeySha256;
+                if(!x.AlpnList.empty())
+                    proxyStr += ", tls-alpn=" + alpnListToHex(x.AlpnList);
+            }
+            if(!x.UDP.is_undef() && x.UDP.get())
+                proxyStr += ", udp-over-tcp=true";
             break;
         default:
             continue;

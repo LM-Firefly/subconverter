@@ -54,7 +54,7 @@ TARGET_WIDTH = {"clash": 5, "surge": 5, "surfboard": 9, "loon": 4,
 
 PROTOCOLS = ["SS", "SSR", "VMess", "VLESS", "Trojan", "Hysteria",
              "Hysteria2", "TUIC", "Snell", "SOCKS5", "HTTP", "WireGuard",
-             "AnyTLS"]
+             "AnyTLS", "Mieru"]
 
 # Which target can express which protocol.  Derived from the exporter
 # switches in src/generator/config/subexport.cpp and the official manuals.
@@ -77,6 +77,7 @@ SUPPORT = {
                   "mellow"},
     "WireGuard": {"clash", "surge", "surfboard", "loon", "singbox", "mixed"},
     "AnyTLS":    {"clash", "surge", "surfboard", "loon", "quanx", "singbox"},
+    "Mieru":     {"clash", "quanx"},
 }
 
 # Clash/mihomo YAML samples.  Every field name follows the mihomo manual;
@@ -210,6 +211,9 @@ SAMPLES_YAML = """proxies:
     alterId: 0
     cipher: auto
     udp: true
+    tls: true
+    servername: vm-smux-sni.example.com
+    client-fingerprint: firefox
     smux:
       enabled: true
       protocol: smux
@@ -265,6 +269,17 @@ SAMPLES_YAML = """proxies:
     skip-cert-verify: true
     alpn:
       - h3
+  - name: "P-Hysteria2-Gecko"
+    type: hysteria2
+    server: hy2-gecko.example.com
+    port: 8444
+    password: "hy2-gecko-pass"
+    up: "20 Mbps"
+    down: "100 Mbps"
+    obfs: gecko
+    obfs-password: "hy2-gecko-obfs"
+    sni: hy2-gecko-sni.example.com
+    skip-cert-verify: true
   - name: "P-TUIC"
     type: tuic
     server: tuic.example.com
@@ -341,6 +356,25 @@ SAMPLES_YAML = """proxies:
     sni: anytls-sni.example.com
     skip-cert-verify: true
     udp: true
+  - name: "P-Mieru"
+    type: mieru
+    server: mieru.example.com
+    port: 8964
+    username: "mieru-user"
+    password: "mieru-pass"
+    transport: TCP
+    udp: true
+  - name: "P-Mieru-PortRange"
+    type: mieru
+    server: mieru-range.example.com
+    port: 9000
+    port-range: "9000-9999"
+    username: "mieru-range-user"
+    password: "mieru-range-pass"
+    transport: UDP
+    multiplexing: MULTIPLEXING_HIGH
+    handshake-mode: NO_WAIT
+    traffic-pattern: "mieru pattern"
 """
 
 YAML_SAMPLES = {
@@ -350,13 +384,14 @@ YAML_SAMPLES = {
     "VLESS": ["P-VLESS", "P-VLESS-WS", "P-VLESS-RealityWS"],
     "Trojan": ["P-Trojan"],
     "Hysteria": ["P-Hysteria"],
-    "Hysteria2": ["P-Hysteria2"],
+    "Hysteria2": ["P-Hysteria2", "P-Hysteria2-Gecko"],
     "TUIC": ["P-TUIC"],
     "Snell": ["P-Snell"],
     "SOCKS5": ["P-SOCKS"],
     "HTTP": ["P-HTTP", "P-HTTP-Plain"],
     "WireGuard": ["P-WG", "P-WG-Alias"],
     "AnyTLS": ["P-AnyTLS"],
+    "Mieru": ["P-Mieru", "P-Mieru-PortRange"],
 }
 
 # Share-link samples.  ALPN values in the VLESS/Trojan links are deliberately
@@ -489,11 +524,11 @@ BUGS = [
      "src/parser/subparser.cpp:4693-4706 (explodeStdWireguard)"),
     ("B13",
      "Documentation gaps / non-standard extras: Surge Hysteria2 "
-     "upload-bandwidth; Surge TUIC congestion-controller; QuanX Hysteria2 "
-     "upload-bandwidth; Loon Hysteria2 download-bandwidth/alpn/"
-     "salamander-password; Clash WireGuard duplicates preshared-key; Loon "
-     "writes interface-ipv6 where the manual shows interface-ipV6; mixed "
-     "VMess/Trojan links keep only the first ALPN value",
+     "upload-bandwidth; Surge TUIC congestion-controller; Loon Hysteria2 "
+     "download-bandwidth/alpn/salamander-password; Clash WireGuard "
+     "duplicates preshared-key; Loon writes interface-ipv6 where the manual "
+     "shows interface-ipV6; mixed VMess/Trojan links keep only the first "
+     "ALPN value",
      "n/a (field naming/fidelity notes)"),
     ("B14",
      "Clash/mihomo exporter writes VLESS reality-opts only for the tcp "
@@ -1003,6 +1038,32 @@ BASE_CLASH = ("mixed-port: 7890\nmode: rule\nproxies: []\n"
               "proxy-groups: []\nrules:\n  - MATCH,DIRECT\n")
 BASE_SINGBOX = '{"outbounds": []}'
 
+# A full Quantumult X profile used as a source: [server_local] must be
+# picked up by explodeNamedConfig, the ';' comment line must be ignored,
+# and the QX-specific syntax (mieru TLS/reality, ss udp-over-tcp versions,
+# hysteria2 gecko/numeric download-bandwidth) must survive a QX -> QX round
+# trip.
+QX_SOURCE = """# Local servers are listed in [server_local]; only [general] etc. precede it.
+[general]
+server_check_url=http://www.gstatic.com/generate_204
+
+[policy]
+static=QX-Source, direct
+
+[filter_local]
+final, direct
+
+[server_local]
+;mieru=qx-mieru-commented.example.com:443, username=commented, password=commented, tag=Q-Mieru-Commented
+mieru=qx-mieru.example.com:443, username=qx-user, password=qx-pass, fast-open=false, udp-relay=true, udp-over-tcp=true, tag=Q-Mieru
+mieru=qx-mieru-tls.example.com:8443, username=qx-tls-user, password=qx-tls-pass, over-tls=true, tls-host=qx-mieru-sni.example.com, tls-verification=true, udp-relay=false, tag=Q-Mieru-TLS
+mieru=qx-mieru-reality.example.com:8444, username=qx-real-user, password=qx-real-pass, over-tls=true, tls-host=apple.com, reality-base64-pubkey=k4Uxez0sjl8bKaZH2Vgi8-WDFshML51QkxKFLWFIONk, reality-hex-shortid=0123456789abcdef, udp-relay=true, udp-over-tcp=true, tag=Q-Mieru-Reality
+shadowsocks=qx-ss.example.com:8388, method=aes-256-gcm, password=qx-ss-pass, udp-relay=true, udp-over-tcp=sp.v1, tag=Q-SS-SpV1
+shadowsocks=qx-ss2.example.com:8389, method=chacha20-ietf-poly1305, password=qx-ss2-pass, udp-relay=true, udp-over-tcp=sp.v2, tag=Q-SS-SpV2
+shadowsocks=qx-ss3.example.com:8390, method=aes-128-gcm, password=qx-ss3-pass, udp-relay=true, udp-over-tcp=true, tag=Q-SS-Bool
+hysteria2=qx-hy2.example.com:8443, password=qx-hy2-pass, gecko-password=qx-gecko-key, tls-host=qx-hy2-sni.example.com, tls-verification=true, udp-relay=true, download-bandwidth=100, tag=Q-Hy2-Gecko
+"""
+
 PREF_TOML = """version = 1
 
 [common]
@@ -1046,6 +1107,7 @@ ARTIFACTS = [
     ("sssub", "sssub", "out_sssub.txt", "sub.yaml"),
     ("mixed", "mixed", "out_mixed.txt", "sub.yaml"),
     ("clash_uri", "clash", "out_clash_uri.yaml", "sub_uri_b64.txt"),
+    ("quanx_src", "quanx", "out_quanx_src.conf", "sub_quanx_src.conf"),
 ]
 
 
@@ -1065,6 +1127,7 @@ def setup_workdir(workdir):
     uri_text = "\n".join(link for _, _, link in URI_SAMPLES) + "\n"
     write_text(os.path.join(workdir, "sub_uri_b64.txt"),
                base64.b64encode(uri_text.encode()).decode())
+    write_text(os.path.join(workdir, "sub_quanx_src.conf"), QX_SOURCE)
     write_text(os.path.join(workdir, "pref.toml"), PREF_TOML)
     write_text(os.path.join(workdir, "base_clash.yaml"), BASE_CLASH)
     for name in ("base_surge.conf", "base_surfboard.conf", "base_loon.conf"):
@@ -1156,6 +1219,12 @@ def check_clash(proxies, uri_proxies):
                         "obfs-password": "hy2-obfs",
                         "sni": "hy2-sni.example.com", "alpn": ["h3"],
                         "skip-cert-verify": True},
+        "P-Hysteria2-Gecko": {"type": "hysteria2",
+                              "password": "hy2-gecko-pass",
+                              "up": "20 Mbps", "down": "100 Mbps",
+                              "obfs": "gecko",
+                              "obfs-password": "hy2-gecko-obfs",
+                              "sni": "hy2-gecko-sni.example.com"},
         "P-TUIC": {"type": "tuic",
                    "uuid": "7d3a5c2e-1b4f-4a6d-9c8e-2f5b7a9d1c3e",
                    "password": "tuic-pass", "alpn": ["h3"],
@@ -1193,6 +1262,21 @@ def check_clash(proxies, uri_proxies):
         "P-AnyTLS": {"type": "anytls", "password": "anytls-pass",
                      "sni": "anytls-sni.example.com",
                      "skip-cert-verify": True, "udp": True},
+        "P-Mieru": {"type": "mieru", "server": "mieru.example.com",
+                    "port": "8964", "username": "mieru-user",
+                    "password": "mieru-pass",
+                    "transport": "TCP",
+                    "multiplexing": "MULTIPLEXING_LOW"},
+        "P-Mieru-PortRange": {"type": "mieru",
+                              "server": "mieru-range.example.com",
+                              "port": None,
+                              "port-range": "9000-9999",
+                              "username": "mieru-range-user",
+                              "password": "mieru-range-pass",
+                              "transport": "UDP",
+                              "multiplexing": "MULTIPLEXING_HIGH",
+                              "handshake-mode": "NO_WAIT",
+                              "traffic-pattern": "mieru pattern"},
     }
     all_samples = [name for names in YAML_SAMPLES.values() for name in names]
     for sample in all_samples:
@@ -1596,6 +1680,15 @@ def check_surge(text, variant):
         check(dget(anytls, "type") == "anytls",
               "%s/AnyTLS P-AnyTLS: type anytls" % target, "AnyTLS", target)
 
+    # Surge/Surfboard accept only auto/apple-26/chromium-155/none as client
+    # fingerprints; unsupported profiles such as firefox must fall back to auto.
+    smux = surge_proxy_actual(text, "P-VMess-Smux") or {}
+    got = dget(smux, "params.client-fingerprint")
+    check(got == "auto",
+          "%s/VMess P-VMess-Smux: unsupported client fingerprint falls back "
+          "to auto (got %r)" % (target, None if got is _MISSING else got),
+          "VMess", target)
+
     if variant == "surge":
         # B8: tls=true must switch the type keyword to https.
         actual = actuals.get("P-HTTP") or {}
@@ -1828,10 +1921,16 @@ def check_quanx(text):
         "P-Hysteria2": {"type": "hysteria2",
                         "params.password": "hy2-pass",
                         "params.tls-host": "hy2-sni.example.com",
-                        "params.download-bandwidth": "150 Mbps",
-                        "params.upload-bandwidth": "30 Mbps",
+                        "params.download-bandwidth": "150",
                         "params.salamander-password": "hy2-obfs",
                         "params.tls-verification": False},
+        "P-Hysteria2-Gecko": {"type": "hysteria2",
+                              "params.password": "hy2-gecko-pass",
+                              "params.tls-host": "hy2-gecko-sni.example.com",
+                              "params.download-bandwidth": "100",
+                              "params.gecko-password": "hy2-gecko-obfs",
+                              "params.salamander-password": None,
+                              "params.tls-verification": False},
         "P-SOCKS": {"type": "socks5", "params.username": "socks-user",
                     "params.password": "socks-pass",
                     "params.over-tls": False,
@@ -1848,6 +1947,12 @@ def check_quanx(text):
                      "params.over-tls": True,
                      "params.tls-host": "anytls-sni.example.com",
                      "params.udp-relay": True},
+        "P-Mieru": {"type": "mieru", "server": "mieru.example.com",
+                    "port": "8964", "params.username": "mieru-user",
+                    "params.password": "mieru-pass",
+                    "params.over-tls": None,
+                    "params.udp-relay": True,
+                    "params.udp-over-tcp": True},
     }
     for sample, fields in expected.items():
         actual = containers.get(sample)
@@ -1875,6 +1980,82 @@ def check_quanx(text):
           "quanx/VLESS P-VLESS-RealityWS: obfs-host carries REALITY SNI "
           "(got %r)" % (None if got is _MISSING else got),
           "VLESS", "quanx")
+
+    # Mieru port hopping has no Quantumult X syntax, so the node is skipped.
+    check("P-Mieru-PortRange" not in containers,
+          "quanx/Mieru P-Mieru-PortRange: port-hopping node skipped",
+          "Mieru", "quanx")
+
+
+def check_quanx_source(text):
+    print("\n[quanx-src] Quantumult X profile as source (round trip)")
+    containers = parse_quanx(text)
+
+    expected = {
+        "Q-Mieru": ("Mieru", {
+            "type": "mieru", "server": "qx-mieru.example.com",
+            "port": "443", "params.username": "qx-user",
+            "params.password": "qx-pass",
+            "params.over-tls": None,
+            "params.fast-open": False,
+            "params.udp-relay": True,
+            "params.udp-over-tcp": True}),
+        "Q-Mieru-TLS": ("Mieru", {
+            "type": "mieru", "server": "qx-mieru-tls.example.com",
+            "params.username": "qx-tls-user",
+            "params.password": "qx-tls-pass",
+            "params.over-tls": True,
+            "params.tls-host": "qx-mieru-sni.example.com",
+            "params.tls-verification": True,
+            "params.udp-relay": False,
+            "params.udp-over-tcp": None}),
+        "Q-Mieru-Reality": ("Mieru", {
+            "type": "mieru", "server": "qx-mieru-reality.example.com",
+            "params.over-tls": True,
+            "params.tls-host": "apple.com",
+            "params.reality-base64-pubkey":
+                "k4Uxez0sjl8bKaZH2Vgi8-WDFshML51QkxKFLWFIONk",
+            "params.reality-hex-shortid": "0123456789abcdef",
+            "params.udp-relay": True,
+            "params.udp-over-tcp": True}),
+        "Q-SS-SpV1": ("SS", {
+            "type": "shadowsocks", "server": "qx-ss.example.com",
+            "params.method": "aes-256-gcm",
+            "params.password": "qx-ss-pass",
+            "params.udp-relay": True,
+            "params.udp-over-tcp": "sp.v1"}),
+        "Q-SS-SpV2": ("SS", {
+            "type": "shadowsocks", "server": "qx-ss2.example.com",
+            "params.method": "chacha20-ietf-poly1305",
+            "params.password": "qx-ss2-pass",
+            "params.udp-relay": True,
+            "params.udp-over-tcp": "sp.v2"}),
+        "Q-SS-Bool": ("SS", {
+            "type": "shadowsocks", "server": "qx-ss3.example.com",
+            "params.method": "aes-128-gcm",
+            "params.password": "qx-ss3-pass",
+            "params.udp-relay": True,
+            "params.udp-over-tcp": True}),
+        "Q-Hy2-Gecko": ("Hysteria2", {
+            "type": "hysteria2", "server": "qx-hy2.example.com",
+            "params.password": "qx-hy2-pass",
+            "params.gecko-password": "qx-gecko-key",
+            "params.salamander-password": None,
+            "params.tls-host": "qx-hy2-sni.example.com",
+            "params.tls-verification": True,
+            "params.udp-relay": True,
+            "params.download-bandwidth": "100"}),
+    }
+    for tag, (proto, fields) in expected.items():
+        actual = containers.get(tag)
+        if actual is None:
+            check(False, "quanx-src: sample %s missing" % tag, proto, "quanx")
+            continue
+        expect_fields(actual, fields, "quanx-src", proto, tag)
+
+    # ';' comment lines inside [server_local] must not create nodes.
+    check("Q-Mieru-Commented" not in containers,
+          "quanx-src: ';' comment line ignored", "Mieru", "quanx")
 
 
 # ---------------------------------------------------------------------------
@@ -2360,6 +2541,7 @@ def main():
         check_surge(texts["out_surfboard.conf"], "surfboard")
         check_loon(texts["out_loon.conf"])
         check_quanx(texts["out_quanx.conf"])
+        check_quanx_source(texts["out_quanx_src.conf"])
         check_singbox(texts["out_singbox.json"])
         check_mellow(texts["out_mellow.conf"])
         check_sssub(texts["out_sssub.txt"])
