@@ -1923,6 +1923,28 @@ void explodeNetch(std::string netch, Proxy &node)
     }
 }
 
+static void parseClashSmux(const Node &smux, Proxy &node)
+{
+    if(!smux.IsDefined())
+        return;
+    if(smux["enabled"].IsDefined())
+        node.SmuxEnabled = safe_as<bool>(smux["enabled"]);
+    if(smux["protocol"].IsDefined())
+        smux["protocol"] >>= node.SmuxProtocol;
+    if(smux["max-connections"].IsDefined())
+        node.SmuxMaxConnections = safe_as<int>(smux["max-connections"]);
+    if(smux["min-streams"].IsDefined())
+        node.SmuxMinStreams = safe_as<int>(smux["min-streams"]);
+    if(smux["max-streams"].IsDefined())
+        node.SmuxMaxStreams = safe_as<int>(smux["max-streams"]);
+    if(smux["padding"].IsDefined())
+        node.SmuxPadding = safe_as<bool>(smux["padding"]);
+    if(smux["statistic"].IsDefined())
+        node.SmuxStatistic = safe_as<bool>(smux["statistic"]);
+    if(smux["only-tcp"].IsDefined())
+        node.SmuxOnlyTcp = safe_as<bool>(smux["only-tcp"]);
+}
+
 void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
 {
     std::string proxytype, ps, server, port, cipher, group, password, underlying_proxy; //common
@@ -2695,25 +2717,7 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
                 singleproxy["client-fingerprint"] >>= client_fingerprint;
             if(singleproxy["udp-over-tcp-version"].IsDefined())
                 udp_over_tcp_version = safe_as<int>(singleproxy["udp-over-tcp-version"]);
-            if(singleproxy["smux"].IsDefined())
-            {
-                if(singleproxy["smux"]["enabled"].IsDefined())
-                    node.SmuxEnabled = safe_as<bool>(singleproxy["smux"]["enabled"]);
-                if(singleproxy["smux"]["protocol"].IsDefined())
-                    singleproxy["smux"]["protocol"] >>= node.SmuxProtocol;
-                if(singleproxy["smux"]["max-connections"].IsDefined())
-                    node.SmuxMaxConnections = safe_as<int>(singleproxy["smux"]["max-connections"]);
-                if(singleproxy["smux"]["min-streams"].IsDefined())
-                    node.SmuxMinStreams = safe_as<int>(singleproxy["smux"]["min-streams"]);
-                if(singleproxy["smux"]["max-streams"].IsDefined())
-                    node.SmuxMaxStreams = safe_as<int>(singleproxy["smux"]["max-streams"]);
-                if(singleproxy["smux"]["padding"].IsDefined())
-                    node.SmuxPadding = safe_as<bool>(singleproxy["smux"]["padding"]);
-                if(singleproxy["smux"]["statistic"].IsDefined())
-                    node.SmuxStatistic = safe_as<bool>(singleproxy["smux"]["statistic"]);
-                if(singleproxy["smux"]["only-tcp"].IsDefined())
-                    node.SmuxOnlyTcp = safe_as<bool>(singleproxy["smux"]["only-tcp"]);
-            }
+            parseClashSmux(singleproxy["smux"], node);
             if(singleproxy["ip-version"].IsDefined())
                 singleproxy["ip-version"] >>= ip_version;
             if(singleproxy["mptcp"].IsDefined())
@@ -4453,6 +4457,17 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
             break;
         default:
             continue;
+        }
+
+        switch(hash_(proxytype))
+        {
+            case "vmess"_hash:
+            case "trojan"_hash:
+            case "vless"_hash:
+                parseClashSmux(singleproxy["smux"], node);
+                break;
+            default:
+                break;
         }
 
         node.Id = index;
