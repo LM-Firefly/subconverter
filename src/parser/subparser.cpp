@@ -6342,7 +6342,19 @@ static void applyLoonExtraOptions(Proxy &node, const std::vector<std::string> &c
             node.AlwaysUseConnect = value;
             break;
         case "udp-over-tcp"_hash:
-            node.UDPoverTCP = value;
+            // QX supports true/sp.v1/sp.v2 for shadowsocks; keep the version instead of letting the generic tribool parse drop it
+            if(value == "sp.v1")
+            {
+                node.UDPoverTCP = true;
+                node.UDPOverTCPVersion = 1;
+            }
+            else if(value == "sp.v2")
+            {
+                node.UDPoverTCP = true;
+                node.UDPOverTCPVersion = 2;
+            }
+            else
+                node.UDPoverTCP = value;
             break;
         case "shadow-tls-password"_hash:
             node.ObfsPassword = value;
@@ -6395,8 +6407,12 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
     ini.allow_dup_section_titles = true;
     ini.set_isolated_items_section("Proxy");
     ini.add_direct_save_section("Proxy");
+    // Quantumult X full configs keep the local servers in [server_local]; treat that section as the Proxy list.
+    // The official sample.conf also mentions [server_local] inside comment lines, so replace every occurrence.
+    if(regFind(content, R"((?i)\[server_local\])"))
+        content = regReplace(content, R"((?i)\[server_local\])", "[Proxy]");
     if(content.find("[Proxy]") != content.npos)
-        content = regReplace(content, R"(^[\S\s]*?\[)", "[", false);
+        content = regReplace(content, R"(^[\S\s]*?^\[)", "[", false);
     ini.parse(content);
     if(!ini.section_exist("Proxy"))
         return false;
@@ -7826,9 +7842,6 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                     case "tls-alpn"_hash:
                         alpn_list = hexToAlpnList(itemVal);
                         break;
-                    case "udp-over-tcp"_hash:
-                        // stored for future use; QX supports true/sp.v1/sp.v2
-                        break;
                     case "reality-base64-pubkey"_hash:
                         public_key = itemVal;
                         break;
@@ -7868,7 +7881,9 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 }
                 else
                 {
-                    ssConstruct(node, SS_DEFAULT_GROUP, remarks, server, port, password, method, plugin, pluginopts, udp, tfo, scv, tls13, underlying_proxy);
+                    ssConstruct(node, SS_DEFAULT_GROUP, remarks, server, port, password, method, plugin, pluginopts, udp, tfo, scv, tribool(), underlying_proxy);
+                    if(!tls13.is_undef())
+                        node.TLS13 = tls13;
                 }
                 if(!public_key.empty())
                     node.PublicKey = public_key;
@@ -8508,6 +8523,90 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
 
                 anyTLSConstruct(node, ANYTLS_DEFAULT_GROUP, remarks, server, port, password, sni, alpn_list, mod_url, "", "", "", tfo, scv, tls13, underlying_proxy, "", "", reuse, udp);
                 break;
+            case "mieru"_hash: // quantumult x style mieru link
+                server = trim(configs[0].substr(0, configs[0].rfind(':')));
+                port = trim(configs[0].substr(configs[0].rfind(':') + 1));
+                if(port == "0")
+                    continue;
+                for(i = 1; i < configs.size(); i++)
+                {
+                    vArray = splitKeyValue(trim(configs[i]), "=");
+                    if(vArray.size() != 2)
+                        continue;
+                    itemName = trim(vArray[0]);
+                    itemVal = trim(vArray[1]);
+                    switch(hash_(itemName))
+                    {
+                    case "username"_hash:
+                        username = itemVal;
+                        break;
+                    case "password"_hash:
+                        password = itemVal;
+                        break;
+                    case "tag"_hash:
+                        remarks = itemVal;
+                        break;
+                    case "over-tls"_hash:
+                        if(itemVal == "true")
+                            tls = "tls";
+                        break;
+                    case "tls-host"_hash:
+                        sni = itemVal;
+                        break;
+                    case "tls-verification"_hash:
+                        scv = itemVal == "false";
+                        break;
+                    case "tls13"_hash:
+                        tls13 = itemVal;
+                        break;
+                    case "fast-open"_hash:
+                        tfo = itemVal;
+                        break;
+                    case "udp-relay"_hash:
+                        udp = itemVal;
+                        break;
+                    case "reality-base64-pubkey"_hash:
+                        public_key = itemVal;
+                        break;
+                    case "reality-hex-shortid"_hash:
+                        shortid = itemVal;
+                        break;
+                    case "tls-cert-sha256"_hash:
+                        fingerprint = itemVal;
+                        break;
+                    case "tls-pubkey-sha256"_hash:
+                        mod_md5 = itemVal;
+                        break;
+                    case "tls-alpn"_hash:
+                        alpn_list = hexToAlpnList(itemVal);
+                        break;
+                    case "underlying-proxy"_hash:
+                        underlying_proxy = itemVal;
+                        break;
+                    default:
+                        continue;
+                    }
+                }
+                if(remarks.empty())
+                    remarks = server + ":" + port;
+                mieruConstruct(node, MIERU_DEFAULT_GROUP, remarks, port, password, server, "", username, "", "", udp, tfo, scv, tls13, underlying_proxy, "", "", "");
+                if(tls.empty() && !public_key.empty())
+                    tls = "reality";
+                if(tls == "tls" || tls == "reality")
+                    node.TLSSecure = true;
+                if(!sni.empty())
+                    node.SNI = sni;
+                if(!public_key.empty())
+                    node.PublicKey = public_key;
+                if(!shortid.empty())
+                    node.ShortID = shortid;
+                if(!fingerprint.empty())
+                    node.Fingerprint = fingerprint;
+                if(!mod_md5.empty())
+                    node.TLSPubkeySha256 = mod_md5;
+                if(!alpn_list.empty())
+                    node.AlpnList = alpn_list;
+                break;
             default:
                 continue;
             }
@@ -9096,7 +9195,7 @@ void explodeSub(std::string sub, std::vector<Proxy> &nodes)
     if(!processed)
     {
         sub = urlSafeBase64Decode(sub);
-        if(regFind(sub, "(?i)(vmess|shadowsocks|shadowsocksr|http|https|trojan|vless|hysteria2|wireguard|socks5|snell|anytls)\\s*?="))
+        if(regFind(sub, "(?i)(vmess|shadowsocks|shadowsocksr|http|https|trojan|vless|hysteria2|wireguard|socks5|snell|anytls|mieru)\\s*?="))
         {
             if(explodeNamedConfig(sub, nodes))
                 return;
