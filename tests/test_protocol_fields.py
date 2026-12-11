@@ -61,7 +61,7 @@ PROTOCOLS = ["SS", "SSR", "VMess", "VLESS", "Trojan", "Hysteria",
 SUPPORT = {
     "SS":        {"clash", "surge", "surfboard", "loon", "quanx", "singbox",
                   "mellow", "sssub", "mixed"},
-    "SSR":       {"clash", "loon", "quanx", "singbox", "sssub", "mixed"},
+    "SSR":       {"clash", "loon", "quanx", "sssub", "mixed"},
     "VMess":     {"clash", "surge", "surfboard", "loon", "quanx", "singbox",
                   "mellow", "mixed"},
     "VLESS":     {"clash", "surge", "surfboard", "loon", "quanx", "singbox"},
@@ -1848,6 +1848,7 @@ def check_singbox(text):
     print("\n[singbox] sing-box outbound field export")
     data = json.loads(text)
     outbounds = {entry.get("tag"): entry for entry in data.get("outbounds", [])}
+    endpoints = {entry.get("tag"): entry for entry in data.get("endpoints", [])}
 
     expected = {
         "P-SS": {"type": "shadowsocks", "server": "ss.example.com",
@@ -1858,15 +1859,6 @@ def check_singbox(text):
         "P-SS-Basic": {"type": "shadowsocks",
                        "method": "chacha20-ietf-poly1305",
                        "password": "ss-basic-pass"},
-        "P-SSR": {"type": "shadowsocksr", "method": "aes-256-cfb",
-                  "password": "ssr-pass-456",
-                  "protocol": "auth_chain_a",
-                  "protocol_param": "9555:user",
-                  "obfs": "tls1.2_ticket_auth",
-                  "obfs_param": "download.example.com"},
-        "P-SSR-Plain": {"type": "shadowsocksr", "protocol": "origin",
-                        "obfs": "plain", "method": "aes-128-cfb",
-                        "password": "ssr-plain-pass"},
         "P-VMess": {"type": "vmess",
                     "uuid": "0233d11c-15a4-47d3-ade3-48ffca0ce119",
                     "alter_id": 0, "security": "auto",
@@ -1927,35 +1919,43 @@ def check_singbox(text):
         "P-HTTP-Plain": {"type": "http", "username": "http-plain-user",
                          "password": "http-plain-pass", "tls.enabled": None},
         "P-WG": {"type": "wireguard",
-                 "local_address": ["172.16.0.2", "fd01::2"],
+                 "address": ["172.16.0.2/32", "fd01::2/128"],
                  "private_key":
                      "qF22B3ezOhWGJA4SHwQSsgMa9d6mPGHyFdZMaDTae2E=",
-                 "peers.0.server": "wg.example.com",
-                 "peers.0.server_port": 51820,
+                 "peers.0.address": "wg.example.com",
+                 "peers.0.port": 51820,
                  "peers.0.public_key":
                      "JFuTIJEcFnt8R04UnAE5o2WfIPJUsumSxsD2ayXzoWY=",
                  "peers.0.pre_shared_key":
                      "yVNv5K05AwVnWaR4OB8BlMX3jJlkS74aKlYC3PD95IE=",
                  "peers.0.allowed_ips": ["0.0.0.0/0", "::/0"],
+                 "peers.0.persistent_keepalive_interval": 45,
                  "mtu": 1280},
         "P-WG-Alias": {"type": "wireguard",
-                       "local_address": ["172.16.0.3", "fd01::3"],
+                       "address": ["172.16.0.3/32", "fd01::3/128"],
                        "private_key": "cHJpdmF0ZS1rZXktYWxpYXM=",
-                       "peers.0.server": "wg-alias.example.com",
-                       "peers.0.server_port": 51821,
+                       "peers.0.address": "wg-alias.example.com",
+                       "peers.0.port": 51821,
                        "peers.0.public_key": "cHVibGljLWtleS1hbGlhcw==",
                        "peers.0.pre_shared_key": "YWxpYXMtcHNr",
+                       "peers.0.allowed_ips": ["0.0.0.0/0", "::/0"],
+                       "peers.0.persistent_keepalive_interval": 30,
                        "mtu": 1420},
         "P-AnyTLS": {"type": "anytls", "server": "anytls.example.com",
                      "server_port": 443},
     }
     for sample, fields in expected.items():
-        actual = outbounds.get(sample)
+        actual = endpoints.get(sample) if sample.startswith("P-WG") else outbounds.get(sample)
         if actual is None:
             check(False, "singbox: sample %s missing" % sample,
                   _proto_of(sample), "singbox")
             continue
         expect_fields(actual, fields, "singbox", _proto_of(sample), sample)
+
+    check("P-WG" not in outbounds and "P-WG-Alias" not in outbounds,
+          "singbox: WireGuard nodes are not exported as deprecated outbounds",
+          "WireGuard", "singbox")
+    check_absent(["P-SSR", "P-SSR-Plain"], text, "SSR", "singbox")
 
     # B3: bandwidth fields and TLS for Hysteria/Hysteria2.
     actual = outbounds.get("P-Hysteria") or {}
