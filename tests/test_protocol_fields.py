@@ -202,6 +202,43 @@ SAMPLES_YAML = """proxies:
         Host: tr-ws.example.com
     alpn:
       - http/1.1
+  - name: "P-VMess-Smux"
+    type: vmess
+    server: vm-smux.example.com
+    port: 443
+    uuid: 0233d11c-15a4-47d3-ade3-48ffca0ce119
+    alterId: 0
+    cipher: auto
+    udp: true
+    smux:
+      enabled: true
+      protocol: smux
+      max-connections: 4
+      padding: true
+  - name: "P-Trojan-Smux"
+    type: trojan
+    server: trojan-smux.example.com
+    port: 9443
+    password: "trojan-smux-pass"
+    udp: true
+    sni: trojan-smux-sni.example.com
+    skip-cert-verify: true
+    smux:
+      enabled: true
+      protocol: yamux
+      max-connections: 2
+  - name: "P-VLESS-Smux"
+    type: vless
+    server: vless-smux.example.com
+    port: 443
+    uuid: 52396e06-041a-4cc2-be5c-8525eb457809
+    udp: true
+    smux:
+      enabled: true
+      protocol: h2mux
+      max-connections: 3
+      max-streams: 8
+      padding: true
   - name: "P-Hysteria"
     type: hysteria
     server: hy.example.com
@@ -1900,6 +1937,21 @@ def check_singbox(text):
                      "tls.server_name": "trojan-sni.example.com",
                      "tls.insecure": True,
                      "tls.alpn": ["http/1.1"]},
+        "P-VMess-Smux": {"type": "vmess",
+                         "multiplex.enabled": True,
+                         "multiplex.protocol": "smux",
+                         "multiplex.max_connections": 4,
+                         "multiplex.padding": True},
+        "P-Trojan-Smux": {"type": "trojan",
+                          "multiplex.enabled": True,
+                          "multiplex.protocol": "yamux",
+                          "multiplex.max_connections": 2},
+        "P-VLESS-Smux": {"type": "vless",
+                         "multiplex.enabled": True,
+                         "multiplex.protocol": "h2mux",
+                         "multiplex.max_connections": None,
+                         "multiplex.max_streams": 8,
+                         "multiplex.padding": True},
         "P-Hysteria": {"type": "hysteria", "obfs": "xplus",
                        "auth_str": "hy-auth"},
         "P-Hysteria2": {"type": "hysteria2", "password": "hy2-pass",
@@ -1956,6 +2008,10 @@ def check_singbox(text):
           "singbox: WireGuard nodes are not exported as deprecated outbounds",
           "WireGuard", "singbox")
     check_absent(["P-SSR", "P-SSR-Plain"], text, "SSR", "singbox")
+    for sample in ("P-VMess", "P-VLESS", "P-Trojan"):
+        check("multiplex" not in (outbounds.get(sample) or {}),
+              "singbox: %s without smux keeps no multiplex field" % sample,
+              _proto_of(sample), "singbox")
 
     # B3: bandwidth fields and TLS for Hysteria/Hysteria2.
     actual = outbounds.get("P-Hysteria") or {}
