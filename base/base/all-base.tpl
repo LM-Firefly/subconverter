@@ -555,16 +555,14 @@ test-timeout = 5
       {
         "type": "tls",
         "tag": "local",
-        "server": "tls://223.5.5.5",
-        "server_port": 853,
-        "detour": "DIRECT"
+        "server": "223.5.5.5",
+        "server_port": 853
       },
       {
         "type": "tls",
         "tag": "proxy",
-        "server": "tls://1.1.1.1",
-        "server_port": 853,
-        "detour": "proxy"
+        "server": "1.1.1.1",
+        "server_port": 853
       }
     ],
     "rules": [
@@ -573,30 +571,41 @@ test-timeout = 5
         "server": "fakeip"
       },
       {
-        "rule_set": "geoip-cn",
         "clash_mode": "rule",
+        "action": "evaluate",
+        "server": "local"
+      },
+      {
+        "clash_mode": "rule",
+        "match_response": true,
+        "rule_set": "geoip-cn",
         "action": "route",
         "server": "local"
       },
       {
+        "clash_mode": "rule",
+        "match_response": true,
         "rule_set": "geoip-cn",
         "invert": true,
-        "clash_mode": "rule",
         "action": "route",
         "server": "proxy"
       }
     ],
-    "final": "",
+    "final": "local",
     "strategy": "prefer_ipv4"
   },
   "ntp": {
     "enabled": true,
     "server": "time.apple.com",
     "server_port": 123,
-    "interval": "30m",
-    "detour": "local"
+    "interval": "30m"
   },
   "certificate": {},
+  "http_clients": [
+    {
+      "tag": "direct"
+    }
+  ],
   "endpoints": [],
   "inbounds": [
     {
@@ -613,21 +622,14 @@ test-timeout = 5
       "auto_redirect_output_mark": "0x2024",
       "strict_route": true,
       "route_address": ["0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"],
-      "endpoint_independent_nat": false,
       "udp_timeout": "5m",
-      "stack": "system",
       "platform": {
         "http_proxy": {
           "enabled": false,
           "server": "127.0.0.1",
           "server_port": 18888
         }
-      },
-      "listen": "::",
-      "listen_port": 18888,
-      "tcp_fast_open": true,
-      "tcp_multi_path": false,
-      "udp_fragment": false
+      }
     }
   ],
   "outbounds": [],
@@ -635,11 +637,13 @@ test-timeout = 5
     "rules": [
       {
         "ip_is_private": true,
-        "outbound": "direct"
+        "action": "route",
+        "outbound": "DIRECT"
       },
       {
         "rule_set": "geoip-cn",
-        "outbound": "direct"
+        "action": "route",
+        "outbound": "DIRECT"
       }
     ],
     "rule_set": [
@@ -648,24 +652,22 @@ test-timeout = 5
         "type": "remote",
         "format": "binary",
         "url": "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-cn.srs",
-        "download_detour": "proxy"
+        "http_client": "direct"
       }
-    ]
+    ],
+    "default_domain_resolver": "local"
   },
   "experimental": {
     "cache_file": {
       "enabled": true,
       "path": "cache.db",
       "cache_id": "",
-      "store_fakeip": true,
-      "store_rdrc": true,
-      "rdrc_timeout": ""
+      "store_fakeip": true
     },
     "clash_api": {
       "external_controller": "127.0.0.1:19090",
       "external_ui": "",
       "external_ui_download_url": "",
-      "external_ui_download_detour": "proxy",
       "secret": "",
       "default_mode": "rule",
       "access_control_allow_origin": [],
