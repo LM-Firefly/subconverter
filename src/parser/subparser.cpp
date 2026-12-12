@@ -814,6 +814,17 @@ void mieruConstruct(Proxy &node, const std::string &group, const std::string &re
     node.TrafficPattern = traffic_pattern;
 }
 
+void naiveConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &username, const std::string &password, const std::string &sni, bool quic, int insecure_concurrency, const std::string &underlying_proxy)
+{
+    commonConstruct(node, ProxyType::Naive, group, remarks, server, port, tribool(), tribool(), tribool(), tribool(), underlying_proxy);
+    node.Username = username;
+    node.Password = password;
+    node.SNI = sni;
+    node.TLSSecure = true;
+    node.NaiveQUIC = quic;
+    node.NaiveInsecureConcurrency = insecure_concurrency;
+}
+
 void anyTLSConstruct(
     Proxy &node,
     const std::string &group,
@@ -1750,6 +1761,12 @@ void explodeMierus(std::string mierus, Proxy &node)
             explodeStdMieru(mierus, node);
         }
     }
+}
+
+void explodeNaive(std::string naive, Proxy &node)
+{
+    if(startsWith(naive, "naive+https://") || startsWith(naive, "naive+quic://"))
+        explodeStdNaive(naive, node);
 }
 
 void explodeQuan(const std::string &quan, Proxy &node)
@@ -5309,6 +5326,82 @@ void explodeStdMieru(std::string mieru, Proxy &node)
     mieruConstruct(node, "MieruGroup", remarks, port, password, host, ports, username, multiplexing, protocol, udp, tfo, scv, tls13, "", port_range, handshake_mode, traffic_pattern);
 }
 
+void explodeStdNaive(std::string naive, Proxy &node)
+{
+    // format: naive+https://[username:password@]host[:port][?insecure-concurrency=<num>&sni=<sni>][#remarks]
+    std::string username, password, host, port, remarks, addition, sni;
+    bool quic = startsWith(naive, "naive+quic://");
+    naive = naive.substr(naive.find("://") + 3);
+    string_size pos;
+    pos = naive.rfind("#");
+    if(pos != naive.npos)
+    {
+        remarks = urlDecode(naive.substr(pos + 1));
+        naive.erase(pos);
+    }
+    pos = naive.rfind("?");
+    if(pos != naive.npos)
+    {
+        addition = naive.substr(pos + 1);
+        naive.erase(pos);
+    }
+    if(!naive.empty() && naive.back() == '/')
+        naive.pop_back();
+    pos = naive.rfind("@");
+    if(pos != naive.npos)
+    {
+        std::string userinfo = naive.substr(0, pos);
+        naive.erase(0, pos + 1);
+        // split before decoding: a ':' inside the credentials is percent-encoded in the link
+        string_size sep = userinfo.find(':');
+        if(sep == userinfo.npos)
+            password = urlDecode(userinfo);
+        else
+        {
+            username = urlDecode(userinfo.substr(0, sep));
+            password = urlDecode(userinfo.substr(sep + 1));
+        }
+    }
+    if(!naive.empty() && naive.front() == '[')
+    {
+        pos = naive.find(']');
+        if(pos == naive.npos)
+            return;
+        host = naive.substr(1, pos - 1);
+        if(naive.compare(pos + 1, 1, ":") == 0)
+            port = naive.substr(pos + 2);
+    }
+    else
+    {
+        pos = naive.rfind(':');
+        if(pos != naive.npos)
+        {
+            // an unbracketed IPv6 authority cannot be told apart from host:port
+            if(naive.find(':') != pos)
+                return;
+            host = naive.substr(0, pos);
+            port = naive.substr(pos + 1);
+        }
+        else
+            host = naive;
+    }
+    if(host.empty() || (host.find(':') != host.npos && !isIPv6(host)))
+        return;
+    if(port.empty())
+        port = "443";
+    if(port.find_first_not_of("0123456789") != port.npos)
+        return;
+    int port_num = to_int(port);
+    if(port_num < 1 || port_num > 65535)
+        return;
+    sni = urlDecode(getUrlArg(addition, "sni"));
+    int insecure_concurrency = to_int(getUrlArg(addition, "insecure-concurrency"));
+    if(remarks.empty())
+        remarks = host;
+
+    naiveConstruct(node, NAIVE_DEFAULT_GROUP, remarks, host, port, username, password, sni, quic, insecure_concurrency);
+}
+
 void explodeStdAnyTLS(std::string anytls, Proxy &node)
 {
     std::string add, port, password, sni, alpn, fingerprint, remarks, addition,idle_session_check_interval,idle_session_timeout,min_idle_session;
@@ -6440,7 +6533,7 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
         std::vector<std::string> configs, vArray, headers, header;
         std::vector<std::string> alpn_list;
         tribool udp, tfo, scv, tls13, reuse, v2ray_http_upgrade;
-        std::string underlying_proxy, clientFingerprint;
+        std::string underlying_proxy, clientFingerprint, traffic_pattern; // traffic_pattern: mieru
         size_t option_start = 3;
         Proxy node;
         /*
@@ -7168,6 +7261,41 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 node.DnsServers = dns_servers;
 
             snellConstruct(node, SNELL_DEFAULT_GROUP, remarks, server, port, password, plugin, host, to_int(version, 0), udp, tfo, scv, underlying_proxy);
+            break;
+        case "mieru"_hash: // loon style mieru proxy
+            // https://nsloon.app/docs/Node/#mieru: mieru,server,port,"username","password",optional params
+            if(configs.size() < 5)
+                continue;
+            server = trim(configs[1]);
+            port = trim(configs[2]);
+            if(port == "0")
+                continue;
+            username = trimQuote(trim(configs[3]));
+            password = trimQuote(trim(configs[4]));
+            for(i = 5; i < configs.size(); i++)
+            {
+                vArray = splitKeyValue(configs[i], "=");
+                if(vArray.size() != 2)
+                    continue;
+                itemName = toLower(trim(vArray[0]));
+                itemVal = trimQuote(trim(vArray[1]));
+                switch(hash_(itemName))
+                {
+                case "udp"_hash:
+                case "udp-relay"_hash:
+                    udp = itemVal;
+                    break;
+                case "traffic-pattern"_hash: // base64, keeps the trailing '=' padding
+                    traffic_pattern = itemVal;
+                    break;
+                case "underlying-proxy"_hash:
+                    underlying_proxy = itemVal;
+                    break;
+                default:
+                    break; // generic keys (block-quic/ip-mode/server-dns/...) land in applyLoonExtraOptions
+                }
+            }
+            mieruConstruct(node, MIERU_DEFAULT_GROUP, remarks, port, password, server, "", username, "", "", udp, tfo, scv, tls13, underlying_proxy, "", "", traffic_pattern);
             break;
         case "wireguard"_hash:
             for (i = 1; i < configs.size(); i++)
@@ -8706,6 +8834,13 @@ int explodeConfContent(const std::string &content, std::vector<Proxy> &nodes)
 {
     ConfType filetype = ConfType::Unknow;
 
+    // sing-box configs may contain keys that collide with other conf formats (e.g. snell's "version" looks like SS conf), check before the sniffing chain
+    if(strFind(content, "\"inbounds\"") && strFind(content, "\"outbounds\"") && strFind(content, "\"route\""))
+    {
+        explodeSub(content, nodes);
+        return !nodes.empty();
+    }
+
     if(strFind(content, "\"version\""))
         filetype = ConfType::SS;
     else if(strFind(content, "\"serverSubscribes\""))
@@ -9033,6 +9168,69 @@ void explodeSingbox(rapidjson::Value &outbounds, std::vector<Proxy> &nodes)
                             reuse = singboxNode["reuse"].GetBool();
                         anyTLSConstruct(node, ANYTLS_DEFAULT_GROUP, ps, server, port, password, sni, alpnList, fingerprint, idle_session_check_interval, idle_session_timeout, min_idle_session, tfo, scv, tribool(), underlying_proxy, "", "", reuse);
                         break;
+                    case "naive"_hash:
+                    {
+                        group = NAIVE_DEFAULT_GROUP;
+                        user = GetMember(singboxNode, "username");
+                        password = GetMember(singboxNode, "password");
+                        bool quic = false;
+                        if(singboxNode.HasMember("quic") && singboxNode["quic"].IsBool())
+                            quic = singboxNode["quic"].GetBool();
+                        int insecure_concurrency = 0;
+                        if(singboxNode.HasMember("insecure_concurrency") && singboxNode["insecure_concurrency"].IsInt())
+                            insecure_concurrency = singboxNode["insecure_concurrency"].GetInt();
+                        naiveConstruct(node, group, ps, server, port, user, password, sni, quic, insecure_concurrency, underlying_proxy);
+                        break;
+                    }
+                    case "ssh"_hash:
+                    {
+                        group = SSH_DEFAULT_GROUP;
+                        node.Type = ProxyType::SSH;
+                        node.Group = group;
+                        node.Remark = ps;
+                        node.Hostname = server;
+                        node.Port = to_int(port);
+                        node.UnderlyingProxy = underlying_proxy;
+                        node.Username = GetMember(singboxNode, "user");
+                        node.Password = GetMember(singboxNode, "password");
+                        node.SSHPrivateKey = GetMember(singboxNode, "private_key");
+                        node.SSHPrivateKeyPassphrase = GetMember(singboxNode, "private_key_passphrase");
+                        if(singboxNode.HasMember("host_key") && singboxNode["host_key"].IsArray())
+                        {
+                            for(const auto &v : singboxNode["host_key"].GetArray())
+                                if(v.IsString())
+                                    node.SSHHostKey.emplace_back(v.GetString());
+                        }
+                        if(singboxNode.HasMember("host_key_algorithms") && singboxNode["host_key_algorithms"].IsArray())
+                        {
+                            for(const auto &v : singboxNode["host_key_algorithms"].GetArray())
+                                if(v.IsString())
+                                    node.SSHHostKeyAlgorithms.emplace_back(v.GetString());
+                        }
+                        if(!tfo.is_undef())
+                            node.TCPFastOpen = tfo;
+                        break;
+                    }
+                    case "snell"_hash:
+                    {
+                        group = SNELL_DEFAULT_GROUP;
+                        password = GetMember(singboxNode, "psk");
+                        if(password.empty())
+                            password = GetMember(singboxNode, "password");
+                        obfs = GetMember(singboxNode, "obfs_mode");
+                        if(obfs == "none")
+                            obfs.clear();
+                        if(!obfs.empty())
+                            host = GetMember(singboxNode, "obfs_host");
+                        // sing-box network defaults to both; only "tcp" disables UDP
+                        std::string snell_network = GetMember(singboxNode, "network");
+                        snellConstruct(node, group, ps, server, port, password, obfs, host, (uint16_t)to_int(GetMember(singboxNode, "version")), tribool(snell_network != "tcp"), tfo, scv, underlying_proxy);
+                        if(singboxNode.HasMember("reuse") && singboxNode["reuse"].IsBool())
+                            node.Reuse = singboxNode["reuse"].GetBool();
+                        node.SnellUserKey = GetMember(singboxNode, "userkey");
+                        node.SnellMode = GetMember(singboxNode, "mode");
+                        break;
+                    }
                     default:
                         continue;
                 }
@@ -9082,6 +9280,8 @@ void explode(const std::string &link, Proxy &node)
         explodeTrustTunnel(link, node);
     else if(startsWith(link, "openvpn://"))
         explodeOpenVPN(link, node);
+    else if(startsWith(link, "naive+https://") || startsWith(link, "naive+quic://"))
+        explodeNaive(link, node);
     else if(isLink(link))
         explodeHTTPSub(link, node);
 }
@@ -9168,7 +9368,7 @@ void explodeSub(std::string sub, std::vector<Proxy> &nodes)
                 {
                     rapidjson::Document document;
                     document.Parse(sub.c_str());
-                    if(!document.HasParseError() || document.IsObject())
+                    if(!document.HasParseError() && document.IsObject())
                     {
                         rapidjson::Value &value = document["outbounds"];
                         if(value.IsArray() && !value.Empty())

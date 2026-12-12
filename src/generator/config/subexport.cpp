@@ -427,7 +427,8 @@ bool applyMatcher(const std::string &rule, std::string &real_rule, const Proxy &
         {ProxyType::Sudoku, "SUDOKU"},
         {ProxyType::TrustTunnel,  "TRUSTTUNNEL"},
         {ProxyType::ShadowQuic, "SHADOWQUIC"},
-        {ProxyType::EasyTier, "EASYTIER"}
+        {ProxyType::EasyTier, "EASYTIER"},
+        {ProxyType::Naive, "NAIVE"}
     };
     if(startsWith(rule, "!!GROUP="))
     {
@@ -4329,9 +4330,9 @@ std::string proxyToSurfboard(std::vector<Proxy> &nodes, const std::string &base_
 
 std::string proxyToSingle(std::vector<Proxy> &nodes, int types, extra_settings &ext)
 {
-    /// types: SS=1 SSR=2 VMess=4 Trojan=8 hysteria=16 vless=32 sudoku=64 hysteria2=128 tuic=256 anytls=512 trusttunnel=1024 mieru=2048 wireguard=4096 masque=8192 openvpn=16384 shadowquic=32768
+    /// types: SS=1 SSR=2 VMess=4 Trojan=8 hysteria=16 vless=32 sudoku=64 hysteria2=128 tuic=256 anytls=512 trusttunnel=1024 mieru=2048 wireguard=4096 masque=8192 openvpn=16384 shadowquic=32768 naive=65536
     std::string proxyStr, allLinks;
-    bool ss = GETBIT(types, 1), ssr = GETBIT(types, 2), vmess = GETBIT(types, 3), trojan = GETBIT(types, 4), hysteria = GETBIT(types, 5), vless = GETBIT(types, 6), sudoku = GETBIT(types, 7), hysteria2 = GETBIT(types, 8), tuic = GETBIT(types, 9), anytls = GETBIT(types, 10), trusttunnel = GETBIT(types, 11), mieru = GETBIT(types, 12), wireguard = GETBIT(types, 13), masque = GETBIT(types, 14), openvpn = GETBIT(types, 15), shadowquic = GETBIT(types, 16);
+    bool ss = GETBIT(types, 1), ssr = GETBIT(types, 2), vmess = GETBIT(types, 3), trojan = GETBIT(types, 4), hysteria = GETBIT(types, 5), vless = GETBIT(types, 6), sudoku = GETBIT(types, 7), hysteria2 = GETBIT(types, 8), tuic = GETBIT(types, 9), anytls = GETBIT(types, 10), trusttunnel = GETBIT(types, 11), mieru = GETBIT(types, 12), wireguard = GETBIT(types, 13), masque = GETBIT(types, 14), openvpn = GETBIT(types, 15), shadowquic = GETBIT(types, 16), naive = GETBIT(types, 17);
 
     for(Proxy &x : nodes)
     {
@@ -5003,6 +5004,30 @@ std::string proxyToSingle(std::vector<Proxy> &nodes, int types, extra_settings &
                     proxyStr += "/?" + query;
             }
             proxyStr += "#" + urlEncode(remark);
+            break;
+        case ProxyType::Naive:
+            if(!naive)
+                continue;
+            // format: naive+https://[username:]password@host:port?sni=<sni>&insecure-concurrency=<num>#remarks
+            proxyStr = (x.NaiveQUIC ? "naive+quic://" : "naive+https://") + (username.empty() ? urlEncode(password) : urlEncode(username) + ":" + urlEncode(password)) + "@" + (isIPv6(hostname) ? "[" + hostname + "]" : hostname) + ":" + port;
+            {
+                std::string query;
+                auto append_query = [&query](const std::string &key, const std::string &value) {
+                    if(value.empty())
+                        return;
+                    if(!query.empty())
+                        query += "&";
+                    query += key + "=" + value;
+                };
+                if(!x.SNI.empty())
+                    append_query("sni", urlEncode(x.SNI));
+                if(x.NaiveInsecureConcurrency > 0)
+                    append_query("insecure-concurrency", std::to_string(x.NaiveInsecureConcurrency));
+                if(!query.empty())
+                    proxyStr += "?" + query;
+            }
+            if(!remark.empty())
+                proxyStr += "#" + urlEncode(remark);
             break;
         case ProxyType::VLESS:
             if(!vless)
@@ -6604,6 +6629,14 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
             if(x.MaxStreams > 0)
                 proxy += ",max-stream-count=" + std::to_string(x.MaxStreams);
             break;
+        case ProxyType::Mieru:
+            // Loon mieru: single TCP endpoint only, no port hopping and no UDP transport
+            if(x.Port == 0 || !x.Ports.empty() || !x.PortRange.empty() || toLower(transproto) != "tcp")
+                continue;
+            proxy = "mieru," + hostname + "," + port + ",\"" + username + "\",\"" + password + "\"";
+            if(!x.TrafficPattern.empty())
+                proxy += ",traffic-pattern=" + x.TrafficPattern; // base64, unquoted, keeps the '=' padding
+            break;
         case ProxyType::Tailscale:
             proxy = "tailscale";
             if(!x.TailscaleControlURL.empty())
@@ -6670,6 +6703,7 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
             case ProxyType::AnyTLS:
             case ProxyType::Snell:
             case ProxyType::Tailscale:
+            case ProxyType::Mieru:
                 return true;
             default:
                 return false;
@@ -7317,6 +7351,25 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
                 addSingBoxCommonMembers(proxy, x, "anytls", allocator);
                 if(!x.Password.empty())
                     proxy.AddMember("password", rapidjson::StringRef(x.Password.c_str()), allocator);
+                break;
+            }
+            case ProxyType::Naive:
+            {
+                addSingBoxCommonMembers(proxy, x, "naive", allocator);
+                if(!x.Username.empty())
+                    proxy.AddMember("username", rapidjson::StringRef(x.Username.c_str()), allocator);
+                proxy.AddMember("password", rapidjson::StringRef(x.Password.c_str()), allocator);
+                if(x.NaiveQUIC)
+                    proxy.AddMember("quic", true, allocator);
+                if(x.NaiveInsecureConcurrency > 0)
+                    proxy.AddMember("insecure_concurrency", x.NaiveInsecureConcurrency, allocator);
+                // naive requires TLS and only accepts server_name/certificate/certificate_path/ech,
+                // so the generic TLS block below must not run for it
+                rapidjson::Value tls(rapidjson::kObjectType);
+                tls.AddMember("enabled", true, allocator);
+                if(!x.SNI.empty())
+                    tls.AddMember("server_name", rapidjson::StringRef(x.SNI.c_str()), allocator);
+                proxy.AddMember("tls", tls, allocator);
                 break;
             }
             default:

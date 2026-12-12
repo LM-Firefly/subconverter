@@ -54,7 +54,7 @@ TARGET_WIDTH = {"clash": 5, "surge": 5, "surfboard": 9, "loon": 4,
 
 PROTOCOLS = ["SS", "SSR", "VMess", "VLESS", "Trojan", "Hysteria",
              "Hysteria2", "TUIC", "Snell", "SOCKS5", "HTTP", "WireGuard",
-             "AnyTLS", "Mieru"]
+             "AnyTLS", "Mieru", "Naive"]
 
 # Which target can express which protocol.  Derived from the exporter
 # switches in src/generator/config/subexport.cpp and the official manuals.
@@ -77,7 +77,8 @@ SUPPORT = {
                   "mellow"},
     "WireGuard": {"clash", "surge", "surfboard", "loon", "singbox", "mixed"},
     "AnyTLS":    {"clash", "surge", "surfboard", "loon", "quanx", "singbox"},
-    "Mieru":     {"clash", "quanx"},
+    "Mieru":     {"clash", "quanx", "loon"},
+    "Naive":     {"singbox", "mixed"},
 }
 
 # Clash/mihomo YAML samples.  Every field name follows the mihomo manual;
@@ -464,6 +465,69 @@ URI_SAMPLES = [
 ]
 
 URI_SAMPLE_NAMES = {proto: [name] for proto, name, _ in URI_SAMPLES}
+
+# NaiveProxy share links (v2rayN / NekoBox syntax).  Naive has no Clash YAML
+# representation, so these are only fed to the generator as a URI list:
+# https://github.com/klzgrad/naiveproxy and sing-box's naive outbound.
+NAIVE_URI_SAMPLES = [
+    ("N-Naive",
+     "naive+https://naive-user:naive-pass@naive.example.com:8443"
+     "?sni=naive-sni.example.com&insecure-concurrency=4#N-Naive"),
+    ("N-Naive-QUIC",
+     "naive+quic://naive-quic-user:naive-quic-pass"
+     "@naive-quic.example.com:443#N-Naive-QUIC"),
+    ("N-Naive-PassOnly",
+     "naive+https://naive-only-pass@naive-bare.example.com"
+     "#N-Naive-PassOnly"),
+    ("N-Naive-IPv6",
+     "naive+https://naive-v6-user:naive-v6-pass@[2001:db8::1]:8443"
+     "#N-Naive-IPv6"),
+]
+NAIVE_SAMPLE_NAMES = [name for name, _ in NAIVE_URI_SAMPLES]
+NAIVE_SUB = "sub_naive_b64.txt"
+
+# Same naive nodes expressed as a sing-box JSON config used as the source,
+# to cover explodeSingbox's naive/ssh/snell branches.
+SINGBOX_SOURCE_NAME = "sub_naive_singbox.json"
+SINGBOX_SOURCE = """{
+  "log": {"level": "info"},
+  "inbounds": [
+    {"type": "mixed", "tag": "mixed-in", "listen": "127.0.0.1", "listen_port": 2080}
+  ],
+  "outbounds": [
+    {"type": "naive", "tag": "N-Naive",
+     "server": "naive.example.com", "server_port": 8443,
+     "username": "naive-user", "password": "naive-pass",
+     "insecure_concurrency": 4,
+     "tls": {"enabled": true, "server_name": "naive-sni.example.com"}},
+    {"type": "naive", "tag": "N-Naive-QUIC",
+     "server": "naive-quic.example.com", "server_port": 443,
+     "username": "naive-quic-user", "password": "naive-quic-pass",
+     "quic": true,
+     "tls": {"enabled": true}},
+    {"type": "naive", "tag": "N-Naive-PassOnly",
+     "server": "naive-bare.example.com", "server_port": 443,
+     "password": "naive-only-pass",
+     "tls": {"enabled": true}},
+    {"type": "naive", "tag": "N-Naive-IPv6",
+     "server": "2001:db8::1", "server_port": 8443,
+     "username": "naive-v6-user", "password": "naive-v6-pass",
+     "tls": {"enabled": true}},
+    {"type": "ssh", "tag": "S-SSH",
+     "server": "ssh.example.com", "server_port": 2222,
+     "user": "ssh-user", "password": "ssh-pass",
+     "private_key": "ssh-private-key-blob",
+     "private_key_passphrase": "ssh-key-pass",
+     "host_key": ["ssh-ed25519 AAAA-SSH-HOSTKEY"],
+     "host_key_algorithms": ["ssh-ed25519-algo-only"]},
+    {"type": "snell", "tag": "S-Snell",
+     "server": "snell.example.com", "server_port": 8388,
+     "version": 4, "psk": "snell-psk",
+     "obfs_mode": "http", "obfs_host": "snell-obfs.example.com"}
+  ],
+  "route": {"rules": [{"action": "sniff"}], "final": "N-Naive"}
+}
+"""
 
 # ---------------------------------------------------------------------------
 # Known implementation bugs (xfail registry)
@@ -1064,6 +1128,23 @@ shadowsocks=qx-ss3.example.com:8390, method=aes-128-gcm, password=qx-ss3-pass, u
 hysteria2=qx-hy2.example.com:8443, password=qx-hy2-pass, gecko-password=qx-gecko-key, tls-host=qx-hy2-sni.example.com, tls-verification=true, udp-relay=true, download-bandwidth=100, tag=Q-Hy2-Gecko
 """
 
+# A Loon profile used as a source: the [Proxy] mieru syntax from
+# https://nsloon.app/docs/Node/#mieru must survive a Loon -> Loon round trip.
+LOON_SOURCE = """[General]
+loglevel = notify
+
+[Proxy]
+Mieru-Plain = mieru,mieru.example.com,8443,"alice","your-password"
+Mieru-Options = mieru,mieru-options.example.com,8444,"alice,with,comma","pass word",udp=false,block-quic=false,ip-mode=prefer-v4,server-dns="223.5.5.5,https://dns.example.com/dns-query"
+Mieru-Pattern = mieru,mieru-pattern.example.com,8445,"alice","your-password",udp=true,traffic-pattern=CCoQARoECAEQAyIKCAMqBjBjYjFmZioECAwQGDIECAEQcA==
+
+[Proxy Group]
+Proxy = select,Mieru-Plain,Mieru-Options,Mieru-Pattern
+
+[Rule]
+FINAL,DIRECT
+"""
+
 PREF_TOML = """version = 1
 
 [common]
@@ -1108,7 +1189,33 @@ ARTIFACTS = [
     ("mixed", "mixed", "out_mixed.txt", "sub.yaml"),
     ("clash_uri", "clash", "out_clash_uri.yaml", "sub_uri_b64.txt"),
     ("quanx_src", "quanx", "out_quanx_src.conf", "sub_quanx_src.conf"),
+    ("loon_src", "loon", "out_loon_src.conf", "sub_loon_src.conf"),
 ]
+
+# Naive nodes come from a URI list only; every target is generated so the
+# unsupported ones can be checked for absence.
+NAIVE_ARTIFACTS = [
+    ("naive_clash", "clash", "out_naive_clash.yaml"),
+    ("naive_surge", "surge", "out_naive_surge.conf"),
+    ("naive_surfboard", "surfboard", "out_naive_surfboard.conf"),
+    ("naive_loon", "loon", "out_naive_loon.conf"),
+    ("naive_quanx", "quanx", "out_naive_quanx.conf"),
+    ("naive_singbox", "singbox", "out_naive_singbox.json"),
+    ("naive_mellow", "mellow", "out_naive_mellow.conf"),
+    ("naive_sssub", "sssub", "out_naive_sssub.txt"),
+    ("naive_mixed", "mixed", "out_naive_mixed.txt"),
+]
+ARTIFACTS += [(section, target, path, NAIVE_SUB)
+              for section, target, path in NAIVE_ARTIFACTS]
+
+# Naive/ssh/snell nodes recovered from a sing-box JSON config source.
+SINGBOX_SRC_ARTIFACTS = [
+    ("naive_src_singbox", "singbox", "out_naive_src_singbox.json"),
+    ("naive_src_mixed", "mixed", "out_naive_src_mixed.txt"),
+    ("singbox_src_clash", "clash", "out_singbox_src_clash.yaml"),
+]
+ARTIFACTS += [(section, target, path, SINGBOX_SOURCE_NAME)
+              for section, target, path in SINGBOX_SRC_ARTIFACTS]
 
 
 def write_text(path, content):
@@ -1127,7 +1234,12 @@ def setup_workdir(workdir):
     uri_text = "\n".join(link for _, _, link in URI_SAMPLES) + "\n"
     write_text(os.path.join(workdir, "sub_uri_b64.txt"),
                base64.b64encode(uri_text.encode()).decode())
+    naive_text = "\n".join(link for _, link in NAIVE_URI_SAMPLES) + "\n"
+    write_text(os.path.join(workdir, NAIVE_SUB),
+               base64.b64encode(naive_text.encode()).decode())
+    write_text(os.path.join(workdir, SINGBOX_SOURCE_NAME), SINGBOX_SOURCE)
     write_text(os.path.join(workdir, "sub_quanx_src.conf"), QX_SOURCE)
+    write_text(os.path.join(workdir, "sub_loon_src.conf"), LOON_SOURCE)
     write_text(os.path.join(workdir, "pref.toml"), PREF_TOML)
     write_text(os.path.join(workdir, "base_clash.yaml"), BASE_CLASH)
     for name in ("base_surge.conf", "base_surfboard.conf", "base_loon.conf"):
@@ -1821,6 +1933,9 @@ def check_loon(text):
                      "params.sni": "anytls-sni.example.com",
                      "params.skip-cert-verify": True,
                      "params.udp": True},
+        "P-Mieru": {"type": "mieru", "server": "mieru.example.com",
+                    "port": "8964", "pos.0": "mieru-user",
+                    "pos.1": "mieru-pass", "params.udp": True},
     }
     for sample, fields in expected.items():
         actual = actuals.get(sample)
@@ -1829,6 +1944,12 @@ def check_loon(text):
                   _proto_of(sample), "loon")
             continue
         expect_fields(actual, fields, "loon", _proto_of(sample), sample)
+
+    # Mieru port hopping and UDP transport have no Loon syntax, so the node
+    # is skipped instead of being exported with a wrong endpoint.
+    check(actuals.get("P-Mieru-PortRange") is None,
+          "loon/Mieru P-Mieru-PortRange: port-hopping node skipped",
+          "Mieru", "loon")
 
     # B1: ws Host under reality.
     actual = actuals.get("P-VLESS-RealityWS") or {}
@@ -1843,6 +1964,33 @@ def check_loon(text):
     # sni= parameter, which the expected dicts above already assert.
     # Legacy GitHub examples used tls-name=, but renaming would break the
     # current documented syntax, so no implementation change is made.
+
+
+def check_loon_source(text):
+    print("\n[loon-src] Loon profile as source (round trip)")
+    expected = {
+        "Mieru-Plain": ("Mieru", {
+            "type": "mieru", "server": "mieru.example.com", "port": "8443",
+            "pos.0": "alice", "pos.1": "your-password"}),
+        "Mieru-Options": ("Mieru", {
+            "type": "mieru", "server": "mieru-options.example.com",
+            "port": "8444", "pos.0": "alice,with,comma",
+            "pos.1": "pass word", "params.udp": False,
+            "params.block-quic": False, "params.ip-mode": "prefer-v4",
+            "params.server-dns":
+                "223.5.5.5,https://dns.example.com/dns-query"}),
+        "Mieru-Pattern": ("Mieru", {
+            "type": "mieru", "server": "mieru-pattern.example.com",
+            "port": "8445", "params.udp": True,
+            "params.traffic-pattern":
+                "CCoQARoECAEQAyIKCAMqBjBjYjFmZioECAwQGDIECAEQcA=="}),
+    }
+    for name, (proto, fields) in expected.items():
+        actual = loon_proxy_actual(text, name)
+        if actual is None:
+            check(False, "loon-src: sample %s missing" % name, proto, "loon")
+            continue
+        expect_fields(actual, fields, "loon-src", proto, name)
 
 
 # ---------------------------------------------------------------------------
@@ -2254,6 +2402,51 @@ def check_singbox(text):
               (None if got is _MISSING else got), "VMess", "singbox", "B6")
 
 
+def check_singbox_naive(text, prefix="singbox"):
+    print("\n[%s] naive outbound field export" % prefix)
+    data = json.loads(text)
+    outbounds = {entry.get("tag"): entry for entry in data.get("outbounds", [])}
+
+    expected = {
+        "N-Naive": {"type": "naive", "server": "naive.example.com",
+                    "server_port": 8443, "username": "naive-user",
+                    "password": "naive-pass",
+                    "insecure_concurrency": 4,
+                    "tls.enabled": True,
+                    "tls.server_name": "naive-sni.example.com"},
+        "N-Naive-QUIC": {"type": "naive", "server": "naive-quic.example.com",
+                         "server_port": 443, "quic": True,
+                         "username": "naive-quic-user",
+                         "password": "naive-quic-pass",
+                         "tls.enabled": True},
+        "N-Naive-PassOnly": {"type": "naive",
+                             "server": "naive-bare.example.com",
+                             "server_port": 443, "username": None,
+                             "password": "naive-only-pass",
+                             "tls.enabled": True},
+        "N-Naive-IPv6": {"type": "naive", "server": "2001:db8::1",
+                         "server_port": 8443,
+                         "username": "naive-v6-user",
+                         "password": "naive-v6-pass",
+                         "tls.enabled": True},
+    }
+    for sample, fields in expected.items():
+        actual = outbounds.get(sample)
+        if actual is None:
+            check(False, "%s: naive sample %s missing" % (prefix, sample),
+                  "Naive", "singbox")
+            continue
+        expect_fields(actual, fields, "singbox", "Naive", sample)
+
+    # naive only accepts server_name/certificate/certificate_path/ech in its
+    # TLS block, so insecure/alpn/utls must never be emitted for it.
+    for sample in NAIVE_SAMPLE_NAMES:
+        tls = (outbounds.get(sample) or {}).get("tls") or {}
+        check(not any(key in tls for key in ("insecure", "alpn", "utls")),
+              "%s/Naive %s: tls keeps no insecure/alpn/utls" % (prefix, sample),
+              "Naive", "singbox")
+
+
 # ---------------------------------------------------------------------------
 # Mellow, SSSub, mixed checks
 # ---------------------------------------------------------------------------
@@ -2443,6 +2636,73 @@ def check_mixed(text):
               "mixed")
 
 
+def check_mixed_naive(text, prefix="mixed"):
+    print("\n[%s] naive share-link field export" % prefix)
+    entries = parse_mixed(text)
+
+    expected = {
+        "N-Naive": "naive+https://naive-user:naive-pass@naive.example.com:8443"
+                   "?sni=naive-sni.example.com&insecure-concurrency=4",
+        "N-Naive-QUIC": "naive+quic://naive-quic-user:naive-quic-pass"
+                        "@naive-quic.example.com:443",
+        "N-Naive-PassOnly": "naive+https://naive-only-pass"
+                            "@naive-bare.example.com:443",
+        "N-Naive-IPv6": "naive+https://naive-v6-user:naive-v6-pass"
+                        "@[2001:db8::1]:8443",
+    }
+    for sample, uri in expected.items():
+        entry = entries.get(sample)
+        if entry is None:
+            check(False, "%s: naive sample %s missing" % (prefix, sample),
+                  "Naive", "mixed")
+            continue
+        check(entry["uri"] == uri,
+              "%s/Naive %s: uri == %r (got %r)" % (prefix, sample, uri,
+                                                   entry["uri"]),
+              "Naive", "mixed")
+
+
+def check_singbox_source_clash(text):
+    print("\n[singbox-src] ssh/snell outbounds recovered from a sing-box "
+          "JSON source")
+    proxies = clash_proxies(text)
+
+    entry = proxies.get("S-SSH")
+    check(entry is not None, "singbox-src/SSH: S-SSH exported",
+          "SSH", "clash")
+    if entry is not None:
+        expect_fields(entry, {
+            "type": "ssh",
+            "server": "ssh.example.com",
+            "port": 2222,
+            "username": "ssh-user",
+            "password": "ssh-pass",
+            "private-key": "ssh-private-key-blob",
+            "private-key-passphrase": "ssh-key-pass",
+        }, "clash", "SSH", "S-SSH")
+        check(name_present(text, "ssh-ed25519 AAAA-SSH-HOSTKEY"),
+              "singbox-src/SSH: host-key preserved", "SSH", "clash")
+        check(name_present(text, "ssh-ed25519-algo-only"),
+              "singbox-src/SSH: host-key-algorithms preserved", "SSH", "clash")
+
+    entry = proxies.get("S-Snell")
+    check(entry is not None, "singbox-src/Snell: S-Snell exported",
+          "Snell", "clash")
+    if entry is not None:
+        expect_fields(entry, {
+            "type": "snell",
+            "server": "snell.example.com",
+            "port": 8388,
+            "version": 4,
+            "psk": "snell-psk",
+            "obfs-opts.mode": "http",
+            "obfs-opts.host": "snell-obfs.example.com",
+        }, "clash", "Snell", "S-Snell")
+
+    # clash has no naive outbound, so the naive nodes must not leak.
+    check_absent(NAIVE_SAMPLE_NAMES, text, "Naive", "clash")
+
+
 # ---------------------------------------------------------------------------
 # Matrix / report
 # ---------------------------------------------------------------------------
@@ -2542,10 +2802,18 @@ def main():
         check_loon(texts["out_loon.conf"])
         check_quanx(texts["out_quanx.conf"])
         check_quanx_source(texts["out_quanx_src.conf"])
+        check_loon_source(texts["out_loon_src.conf"])
         check_singbox(texts["out_singbox.json"])
+        check_singbox_naive(texts["out_naive_singbox.json"])
+        check_singbox_naive(texts["out_naive_src_singbox.json"],
+                            prefix="singbox-src")
         check_mellow(texts["out_mellow.conf"])
         check_sssub(texts["out_sssub.txt"])
         check_mixed(texts["out_mixed.txt"])
+        check_mixed_naive(texts["out_naive_mixed.txt"])
+        check_mixed_naive(texts["out_naive_src_mixed.txt"],
+                          prefix="mixed-src")
+        check_singbox_source_clash(texts["out_singbox_src_clash.yaml"])
 
         # Unsupported protocol x target pairs: the node must not appear.
         absence_text = {
@@ -2564,8 +2832,16 @@ def main():
             for proto in PROTOCOLS:
                 if target in SUPPORT[proto]:
                     continue
-                check_absent(YAML_SAMPLES[proto], absence_text[target],
-                             proto, target)
+                names = YAML_SAMPLES.get(proto)
+                if not names:
+                    continue    # URI-only protocol, swept separately below
+                check_absent(names, absence_text[target], proto, target)
+
+        print("\n[absence] naive nodes on targets without the protocol")
+        for _section, target, path, source in ARTIFACTS:
+            if source != NAIVE_SUB or target in SUPPORT["Naive"]:
+                continue
+            check_absent(NAIVE_SAMPLE_NAMES, texts[path], "Naive", target)
     finally:
         if args.keep:
             print("kept workdir: %s" % workdir)

@@ -39,7 +39,8 @@ enum class ProxyType
     ZeroTier,
     ShadowQuic,
     EasyTier,
-    H2Connect
+    H2Connect,
+    Naive
 };
 
 inline String getProxyTypeName(ProxyType type)
@@ -98,6 +99,8 @@ inline String getProxyTypeName(ProxyType type)
         return "EasyTier";
     case ProxyType::H2Connect:
         return "H2Connect";
+    case ProxyType::Naive:
+        return "Naive";
     default:
         return "Unknown";
     }
@@ -602,6 +605,10 @@ struct Proxy
     tribool EasyTierSecureMode;
     String EasyTierLocalPrivateKey;
     String EasyTierLocalPublicKey;
+
+    // Naive-specific
+    bool NaiveQUIC = false;
+    int NaiveInsecureConcurrency = 0;
 };
 
 #define SS_DEFAULT_GROUP "SSProvider"
@@ -628,5 +635,6 @@ struct Proxy
 #define ZEROTIER_DEFAULT_GROUP "ZeroTierProvider"
 #define SHADOWQUIC_DEFAULT_GROUP "ShadowQuicProvider"
 #define EASYTIER_DEFAULT_GROUP "EasyTierProvider"
+#define NAIVE_DEFAULT_GROUP "NaiveProvider"
 
 #endif // PROXY_H_INCLUDED

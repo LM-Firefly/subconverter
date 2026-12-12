@@ -39,6 +39,7 @@ void mieruConstruct(Proxy &node, const std::string &group, const std::string &re
 void sudokuConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &key, const std::string &aead, const std::string &padding_min, const std::string &padding_max, const std::string &ascii, const std::string &http_mask, const std::string &http_mask_mode, const std::string &http_mask_tls, const std::string &http_mask_host, const std::string &http_mask_multiplex, const std::string &enable_pure_downlink, const std::string &disable_http_mask, const std::string &path_root, const std::string &handshake_timeout, const std::string &custom_table, const std::vector<std::string> &custom_tables, const std::string &underlying_proxy);
 void trusttunnelConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &username, const std::string &password, const std::string &sni, const std::vector<std::string> &alpnList, const std::string &client_fingerprint, tribool health_check, tribool udp, tribool scv, tribool quic, const std::string &congestion_controller, const std::string &underlying_proxy);
 void shadowQuicConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &username, const std::string &password, const std::string &sni, const std::vector<std::string> &alpnList, const std::vector<std::string> &quic_versions, const std::string &congestion_controller, const std::string &cwnd, const std::string &bbr_profile, const std::string &recv_window_conn, const std::string &recv_window, const std::string &max_open_streams, const std::string &max_datagram_frame_size, const std::string &keep_alive_interval, tribool udp_over_stream, tribool zero_rtt, tribool disable_mtu_discovery, tribool udp, tribool tfo, tribool scv, const std::string &underlying_proxy = "");
+void naiveConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &username, const std::string &password, const std::string &sni, bool quic, int insecure_concurrency, const std::string &underlying_proxy = "");
 
 void explodeOpenVPN(std::string openvpn, Proxy &node);
 void explodeVmess(std::string vmess, Proxy &node);
@@ -71,6 +72,8 @@ void explodeTTDeepLink(std::string tt, Proxy &node);
 void explodeSudoku(std::string sudoku, Proxy &node);
 void explodeTrustTunnel(std::string trusttunnel, Proxy &node);
 void explodeStdOpenVPN(std::string openvpn, Proxy &node);
+void explodeNaive(std::string naive, Proxy &node);
+void explodeStdNaive(std::string naive, Proxy &node);
 
 /// Parse a link
 void explode(const std::string &link, Proxy &node);
