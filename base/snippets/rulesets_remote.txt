@@ -1,12 +1,34 @@
-⛔️ 广告拦截,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/Guard/Advertising.list
-🚫 运营劫持,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/Guard/Hijacking.list
-🌌 YouTube,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/StreamingMedia/Video/YouTube.list
-🎥 NETFLIX,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/StreamingMedia/Video/Netflix.list
-HBO,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/Media/HBO.list
-Fox,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/Media/Fox.list
-🌍 国外媒体,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/StreamingMedia/Streaming.list
-🌏 港台媒体,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/StreamingMedia/StreamingSE.list
-📲 电报信息,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/Extra/Telegram/Telegram.list
-🔰 节点选择,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/Global.list
-🍎 苹果服务,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/Extra/Apple/Apple.list
-DIRECT,https://raw.githubusercontent.com/DivineEngine/Profiles/master/Surge/Ruleset/China.list
+🥥 DNS Improvement,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Special/DNS.list
+☠️ 软件验证,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Special/App-Activation.list
+⏰ 时间校准,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Special/NTP-Service.list
+🍎 苹果服务,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Apple.list
+📺 哔哩哔哩,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Global-Services/BiliBiliHMT.list
+📺 哔哩哔哩,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Domestic-Services/BiliBili.list
+🙈 谷歌服务,https://raw.githubusercontent.com/LM-Firefly/Rules/master/PROXY/Google.list
+🍥 政府网站,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Special/Government-CN.list
+🥝 爱奇艺,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Global-Services/iQIYI-Intl.list
+🥝 爱奇艺,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Domestic-Services/iQIYI.list
+🐻 LineTV,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Global-Services/LineTV.list
+🐼 微软服务,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Microsoft.list
+🐷 网易音乐,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Domestic-Services/NeteaseMusic.list
+🎥 奈飞影视,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Global-Services/Netflix.list
+🤖 AI-Oversea,https://raw.githubusercontent.com/LM-Firefly/Rules/master/AI-Oversea.list
+📲 电报消息,https://raw.githubusercontent.com/LM-Firefly/Rules/master/PROXY/Telegram.list
+🎬 推趣影音,https://raw.githubusercontent.com/LM-Firefly/Rules/master/PROXY/Twitch.list
+📡 视频解析,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Special/Video-Crack.list
+💊 小米服务,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Domestic-Services/Xiaomi.list
+🚦 DMCA Sensitive,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Special/DMCA-Sensitive.list
+🎯 直连服务,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Special/TeamViewer-CIDR.list
+🕸️ 局域网服务,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Special/LAN-Special-Apps.list
+🎮 游戏服务,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Game.list
+🌍 国外媒体,https://raw.githubusercontent.com/LM-Firefly/Rules/master/GlobalMedia.list
+🍖 默认代理,https://raw.githubusercontent.com/LM-Firefly/Rules/master/PROXY.list
+🐱 阿里巴巴,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Domestic-Services/Alibaba.list
+🌏 大陆服务,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Domestic.list
+🌏 大陆服务,https://raw.githubusercontent.com/LM-Firefly/Rules/master/CCC-CN.list
+🍖 默认代理,https://raw.githubusercontent.com/LM-Firefly/Rules/master/CCC-Global.list
+🚀 SpeedTest,https://raw.githubusercontent.com/LM-Firefly/Rules/master/SpeedTest.list
+🎯 直连服务,https://raw.githubusercontent.com/LM-Firefly/Rules/master/Special/Local-LAN.list
+🌏 大陆服务,https://raw.githubusercontent.com/LM-Firefly/Rules/master/CN-IP.list
+🌏 大陆服务,[]GEOIP,CN
+🚧 终末策略,[]MATCH

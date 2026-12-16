@@ -89,8 +89,8 @@ type = "surge-ruleset"
 interval = 3600
 
 [[rulesets]]
-group = "🤖 OpenAI"
-ruleset = "https://raw.githubusercontent.com/LM-Firefly/Rules/master/PROXY/OpenAI.list"
+group = "🤖 AI-Oversea"
+ruleset = "https://raw.githubusercontent.com/LM-Firefly/Rules/master/AI-Oversea.list"
 type = "surge-ruleset"
 interval = 3600
 

@@ -1,20 +1,34 @@
-🎯 全球直连,rules/LocalAreaNetwork.list
-Ⓜ️ 微软服务,rules/MSServices.list
-🎯 全球直连,rules/DivineEngine/Surge/Ruleset/Unbreak.list
-🛑 全球拦截,rules/NobyDa/Surge/AdRule.list
-🛑 全球拦截,rules/DivineEngine/Surge/Ruleset/Guard/Hijacking.list
-;🎥 NETFLIX,rules/DivineEngine/Surge/Ruleset/StreamingMedia/Video/Netflix.list
-🌍 国外媒体,rules/DivineEngine/Surge/Ruleset/StreamingMedia/Streaming.list
-🌏 国内媒体,rules/lhie1/Surge/Surge 3/Provider/Media/Bilibili.list
-🌏 国内媒体,rules/lhie1/Surge/Surge 3/Provider/Media/iQiyi.list
-🌏 国内媒体,rules/lhie1/Surge/Surge 3/Provider/Media/Letv.list
-🌏 国内媒体,rules/lhie1/Surge/Surge 3/Provider/Media/MOO.list
-🌏 国内媒体,rules/lhie1/Surge/Surge 3/Provider/Media/Tencent Video.list
-🌏 国内媒体,rules/lhie1/Surge/Surge 3/Provider/Media/Youku.list
-📲 电报信息,rules/DivineEngine/Surge/Ruleset/Extra/Telegram/Telegram.list
-🔰 节点选择,rules/DivineEngine/Surge/Ruleset/Global.list
-🍎 苹果服务,rules/DivineEngine/Surge/Ruleset/Extra/Apple/Apple.list
-🎯 全球直连,rules/DivineEngine/Surge/Ruleset/China.list
-🎯 全球直连,rules/NobyDa/Surge/Download.list
-🎯 全球直连,[]GEOIP,CN
-🐟 漏网之鱼,[]FINAL
+🥥 DNS Improvement,rules/LM-Firefly/Special/DNS.list
+☠️ 软件验证,rules/LM-Firefly/Special/App-Activation.list
+⏰ 时间校准,rules/LM-Firefly/Special/NTP-Service.list
+🍎 苹果服务,rules/LM-Firefly/Apple.list
+📺 哔哩哔哩,rules/LM-Firefly/Global-Services/BiliBiliHMT.list
+📺 哔哩哔哩,rules/LM-Firefly/Domestic-Services/BiliBili.list
+🙈 谷歌服务,rules/LM-Firefly/PROXY/Google.list
+🍥 政府网站,rules/LM-Firefly/Special/Government-CN.list
+🥝 爱奇艺,rules/LM-Firefly/Global-Services/iQIYI-Intl.list
+🥝 爱奇艺,rules/LM-Firefly/Domestic-Services/iQIYI.list
+🐻 LineTV,rules/LM-Firefly/Global-Services/LineTV.list
+🐼 微软服务,rules/LM-Firefly/Microsoft.list
+🐷 网易音乐,rules/LM-Firefly/Domestic-Services/NeteaseMusic.list
+🎥 奈飞影视,rules/LM-Firefly/Global-Services/Netflix.list
+🤖 AI-Oversea,rules/LM-Firefly/AI-Oversea.list
+📲 电报消息,rules/LM-Firefly/PROXY/Telegram.list
+🎬 推趣影音,rules/LM-Firefly/PROXY/Twitch.list
+📡 视频解析,rules/LM-Firefly/Special/Video-Crack.list
+💊 小米服务,rules/LM-Firefly/Domestic-Services/Xiaomi.list
+🚦 DMCA Sensitive,rules/LM-Firefly/Special/DMCA-Sensitive.list
+🎯 直连服务,rules/LM-Firefly/Special/TeamViewer-CIDR.list
+🕸️ 局域网服务,rules/LM-Firefly/Special/LAN-Special-Apps.list
+🎮 游戏服务,rules/LM-Firefly/Game.list
+🌍 国外媒体,rules/LM-Firefly/GlobalMedia.list
+🍖 默认代理,rules/LM-Firefly/PROXY.list
+🐱 阿里巴巴,rules/LM-Firefly/Domestic-Services/Alibaba.list
+🌏 大陆服务,rules/LM-Firefly/Domestic.list
+🌏 大陆服务,rules/LM-Firefly/CCC-CN.list
+🍖 默认代理,rules/LM-Firefly/CCC-Global.list
+🚀 SpeedTest,rules/LM-Firefly/SpeedTest.list
+🎯 直连服务,rules/LM-Firefly/Special/Local-LAN.list
+🌏 大陆服务,rules/LM-Firefly/CN-IP.list
+🌏 大陆服务,[]GEOIP,CN
+🚧 终末策略,[]MATCH
