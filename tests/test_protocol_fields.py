@@ -54,7 +54,7 @@ TARGET_WIDTH = {"clash": 5, "surge": 5, "surfboard": 9, "loon": 4,
 
 PROTOCOLS = ["SS", "SSR", "VMess", "VLESS", "Trojan", "Hysteria",
              "Hysteria2", "TUIC", "Snell", "SOCKS5", "HTTP", "WireGuard",
-             "AnyTLS", "Mieru", "Naive"]
+             "AnyTLS", "Mieru", "Naive", "Sudoku"]
 
 # Which target can express which protocol.  Derived from the exporter
 # switches in src/generator/config/subexport.cpp and the official manuals.
@@ -79,6 +79,7 @@ SUPPORT = {
     "AnyTLS":    {"clash", "surge", "surfboard", "loon", "quanx", "singbox"},
     "Mieru":     {"clash", "quanx", "loon"},
     "Naive":     {"singbox", "mixed"},
+    "Sudoku":    {"clash"},
 }
 
 # Clash/mihomo YAML samples.  Every field name follows the mihomo manual;
@@ -376,6 +377,43 @@ SAMPLES_YAML = """proxies:
     multiplexing: MULTIPLEXING_HIGH
     handshake-mode: NO_WAIT
     traffic-pattern: "mieru pattern"
+  - name: "P-Sudoku"
+    type: sudoku
+    server: sudoku.example.com
+    port: 8443
+    key: "sudoku-user-key"
+    aead-method: chacha20-poly1305
+    padding-min: 10
+    padding-max: 20
+    table-type: prefer_ascii
+    http-mask: true
+    http-mask-mode: stream
+    http-mask-tls: true
+    http-mask-host: mask.example.com
+    http-mask-multiplex: mux
+    path-root: /root
+    enable-pure-downlink: true
+    custom-table: "custom table"
+    custom-tables:
+      - "table one"
+      - "table two"
+    handshake-timeout: 5
+  - name: "P-Sudoku-V2"
+    type: sudoku
+    server: sudoku-v2.example.com
+    port: 8444
+    key: "sudoku-v2-user-key"
+    server-key: "sudoku-v2-server-key"
+    padding-rate: 0.25
+    table-type: prefer_entropy
+    udp-mode: force
+    conns: 4
+    http-mask: false
+    http-mask-mode: stream
+    http-mask-tls: true
+    http-mask-host: v2-mask.example.com
+    http-mask-multiplex: v2-mux
+    path-root: /v2root
 """
 
 YAML_SAMPLES = {
@@ -393,6 +431,7 @@ YAML_SAMPLES = {
     "WireGuard": ["P-WG", "P-WG-Alias"],
     "AnyTLS": ["P-AnyTLS"],
     "Mieru": ["P-Mieru", "P-Mieru-PortRange"],
+    "Sudoku": ["P-Sudoku", "P-Sudoku-V2"],
 }
 
 # Share-link samples.  ALPN values in the VLESS/Trojan links are deliberately
@@ -462,6 +501,18 @@ URI_SAMPLES = [
      "&preshared-key=yVNv5K05AwVnWaR4OB8BlMX3jJlkS74aKlYC3PD95IE%3D"
      "&mtu=1280&allowed-ips=0.0.0.0%2F0%2C%20%3A%3A%2F0"
      "&keepalive=45&udp=1#U-WG"),
+    ("Sudoku", "U-Sudoku",
+     "sudoku://sudoku-uri-key@sudoku-uri.example.com:8443"
+     "?aead-method=chacha20-poly1305&padding-min=5&padding-max=9"
+     "&table-type=prefer_ascii&http-mask=1&http-mask-mode=stream"
+     "&http-mask-tls=1&http-mask-host=mask-uri.example.com"
+     "&http-mask-multiplex=mux-uri&path-root=/uri-root#U-Sudoku"),
+    ("Sudoku", "U-Sudoku-V2",
+     "sudoku://sudoku-v2-uri-key@sudoku-v2-uri.example.com:8444"
+     "?server-key=sudoku-v2-server-key&padding-rate=0.5&udp-mode=off"
+     "&conns=3&table-type=prefer_entropy&http-mask-tls=1"
+     "&http-mask-host=hm-uri.example.com&http-mask-mode=stream"
+     "&path-root=/uri-v2-root#U-Sudoku-V2"),
 ]
 
 URI_SAMPLE_NAMES = {proto: [name] for proto, name, _ in URI_SAMPLES}
@@ -1173,6 +1224,7 @@ overwrite_original_rules = true
 [surge_external_proxy]
 [emojis]
 [template]
+template_path = "."
 [server]
 [advanced]
 """
@@ -1389,6 +1441,38 @@ def check_clash(proxies, uri_proxies):
                               "multiplexing": "MULTIPLEXING_HIGH",
                               "handshake-mode": "NO_WAIT",
                               "traffic-pattern": "mieru pattern"},
+        "P-Sudoku": {"type": "sudoku", "server": "sudoku.example.com",
+                     "port": "8443", "key": "sudoku-user-key",
+                     "aead-method": "chacha20-poly1305",
+                     "padding-min": "10", "padding-max": "20",
+                     "table-type": "prefer_ascii",
+                     "enable-pure-downlink": True,
+                     "custom-table": "custom table",
+                     "custom-tables": ["table one", "table two"],
+                     "handshake-timeout": "5",
+                     "multiplex": "mux",
+                     "httpmask.disable": False,
+                     "httpmask.mode": "stream",
+                     "httpmask.tls": True,
+                     "httpmask.host": "mask.example.com",
+                     "httpmask.path-root": "/root",
+                     "httpmask.multiplex": "mux"},
+        "P-Sudoku-V2": {"type": "sudoku",
+                        "server": "sudoku-v2.example.com",
+                        "port": "8444", "key": "sudoku-v2-user-key",
+                        "server-key": "sudoku-v2-server-key",
+                        "padding-rate": "0.25",
+                        "table-type": "prefer_entropy",
+                        "udp-mode": "force", "conns": "4",
+                        "aead-method": None,
+                        "padding-min": None, "padding-max": None,
+                        "multiplex": None,
+                        "httpmask.disable": True,
+                        "httpmask.tls": True,
+                        "httpmask.host": "v2-mask.example.com",
+                        "httpmask.mode": None,
+                        "httpmask.path-root": None,
+                        "httpmask.multiplex": None},
     }
     all_samples = [name for names in YAML_SAMPLES.values() for name in names]
     for sample in all_samples:
@@ -1478,6 +1562,31 @@ def check_clash(proxies, uri_proxies):
                  "port": "51820",
                  "public-key": "JFuTIJEcFnt8R04UnAE5o2WfIPJUsumSxsD2ayXzoWY=",
                  "mtu": "1280", "persistent-keepalive": "45", "udp": True},
+        "U-Sudoku": {"type": "sudoku", "server": "sudoku-uri.example.com",
+                     "port": "8443", "key": "sudoku-uri-key",
+                     "aead-method": "chacha20-poly1305",
+                     "padding-min": "5", "padding-max": "9",
+                     "table-type": "prefer_ascii",
+                     "multiplex": "mux-uri",
+                     "httpmask.disable": False,
+                     "httpmask.mode": "stream",
+                     "httpmask.tls": True,
+                     "httpmask.host": "mask-uri.example.com",
+                     "httpmask.path-root": "/uri-root",
+                     "httpmask.multiplex": "mux-uri"},
+        "U-Sudoku-V2": {"type": "sudoku",
+                        "server": "sudoku-v2-uri.example.com",
+                        "port": "8444", "key": "sudoku-v2-uri-key",
+                        "server-key": "sudoku-v2-server-key",
+                        "padding-rate": "0.5", "udp-mode": "off",
+                        "conns": "3", "table-type": "prefer_entropy",
+                        "multiplex": None,
+                        "httpmask.disable": None,
+                        "httpmask.tls": True,
+                        "httpmask.host": "hm-uri.example.com",
+                        "httpmask.mode": None,
+                        "httpmask.path-root": None,
+                        "httpmask.multiplex": None},
     }
     uri_proto = {name: proto for proto, name, _ in URI_SAMPLES}
     for sample, fields in uri_expected.items():

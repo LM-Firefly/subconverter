@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <charconv>
 #include <iostream>
 #include <numeric>
 #include <cmath>
@@ -31,6 +32,16 @@ extern string_array ss_ciphers, ssr_ciphers;
 const string_array clashr_protocols = {"origin", "auth_sha1_v4", "auth_aes128_md5", "auth_aes128_sha1", "auth_chain_a", "auth_chain_b"};
 const string_array clashr_obfs = {"plain", "http_simple", "http_post", "random_head", "tls1.2_ticket_auth", "tls1.2_ticket_fastauth"};
 const string_array clash_ssr_ciphers = {"rc4", "rc4-md5", "aes-128-ctr", "aes-192-ctr", "aes-256-ctr", "aes-128-cfb", "aes-192-cfb", "aes-256-cfb", "bf-cfb", "camellia-128-cfb", "camellia-192-cfb", "camellia-256-cfb", "cast5-cfb", "chacha20", "chacha20-ietf", "salsa20", "xchacha20", "none"};
+
+// Shortest round-trip representation of a Sudoku padding rate in [0, 1].
+static std::string paddingRateToString(double rate)
+{
+    char buf[32];
+    auto result = std::to_chars(buf, buf + sizeof(buf), rate);
+    if(result.ec != std::errc())
+        return std::to_string(rate);
+    return std::string(buf, result.ptr);
+}
 
 // QX tls-alpn hex encoding: each ALPN = length byte + ASCII bytes, all hex-encoded
 static std::string alpnListToHex(const string_array &alpnList)
@@ -2735,8 +2746,16 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
                 singleproxy["padding-min"] = x.PaddingMin;
             if(x.PaddingMax > 0)
                 singleproxy["padding-max"] = x.PaddingMax;
+            if(x.PaddingRate >= 0)
+                singleproxy["padding-rate"] = x.PaddingRate;
             if(!x.TableType.empty())
                 singleproxy["table-type"] = x.TableType;
+            if(!x.ServerKey.empty())
+                singleproxy["server-key"] = x.ServerKey;
+            if(!x.UDPMode.empty())
+                singleproxy["udp-mode"] = x.UDPMode;
+            if(x.Conns > 0)
+                singleproxy["conns"] = x.Conns;
             if(!x.CustomTable.empty())
                 singleproxy["custom-table"] = x.CustomTable;
             if(!x.CustomTables.empty())
@@ -2750,27 +2769,32 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
                 singleproxy["handshake-timeout"] = x.HandshakeTimeout;
             if(!x.EnablePureDownlink.is_undef())
                 singleproxy["enable-pure-downlink"] = x.EnablePureDownlink.get();
-            if(!x.HTTPMaskMultiplex.empty())
-                singleproxy["multiplex"] = x.HTTPMaskMultiplex;
-            if(!x.DisableHTTPMask.is_undef() || !x.HTTPMask.is_undef() || !x.HTTPMaskMode.empty() || !x.HTTPMaskTLS.is_undef() ||
-               !x.HTTPMaskHost.empty() || !x.PathRoot.empty() || !x.HTTPMaskMultiplex.empty())
             {
-                YAML::Node httpmask;
-                if(!x.DisableHTTPMask.is_undef())
-                    httpmask["disable"] = x.DisableHTTPMask.get();
-                else if(!x.HTTPMask.is_undef())
-                    httpmask["disable"] = !x.HTTPMask.get();
-                if(!x.HTTPMaskMode.empty())
-                    httpmask["mode"] = x.HTTPMaskMode;
-                if(!x.HTTPMaskTLS.is_undef())
-                    httpmask["tls"] = x.HTTPMaskTLS.get();
-                if(!x.HTTPMaskHost.empty())
-                    httpmask["host"] = x.HTTPMaskHost;
-                if(!x.PathRoot.empty())
-                    httpmask["path-root"] = x.PathRoot;
-                if(!x.HTTPMaskMultiplex.empty())
-                    httpmask["multiplex"] = x.HTTPMaskMultiplex;
-                singleproxy["httpmask"] = httpmask;
+                // mihomo sudoku v2 (selected by server-key) ignores every v1-only field, so do not emit them at all.
+                const bool sudokuV2 = !x.ServerKey.empty();
+                if(!sudokuV2 && !x.HTTPMaskMultiplex.empty())
+                    singleproxy["multiplex"] = x.HTTPMaskMultiplex;
+                // v2 only reads disable, tls and host from the httpmask object; mode, path-root and multiplex are v1-only and are rejected by mihomo when v2 is in use.
+                const bool hasHTTPMask = !x.DisableHTTPMask.is_undef() || !x.HTTPMask.is_undef() || !x.HTTPMaskTLS.is_undef() || !x.HTTPMaskHost.empty() || (!sudokuV2 && (!x.HTTPMaskMode.empty() || !x.PathRoot.empty() || !x.HTTPMaskMultiplex.empty()));
+                if(hasHTTPMask)
+                {
+                    YAML::Node httpmask;
+                    if(!x.DisableHTTPMask.is_undef())
+                        httpmask["disable"] = x.DisableHTTPMask.get();
+                    else if(!x.HTTPMask.is_undef())
+                        httpmask["disable"] = !x.HTTPMask.get();
+                    if(!sudokuV2 && !x.HTTPMaskMode.empty())
+                        httpmask["mode"] = x.HTTPMaskMode;
+                    if(!x.HTTPMaskTLS.is_undef())
+                        httpmask["tls"] = x.HTTPMaskTLS.get();
+                    if(!x.HTTPMaskHost.empty())
+                        httpmask["host"] = x.HTTPMaskHost;
+                    if(!sudokuV2 && !x.PathRoot.empty())
+                        httpmask["path-root"] = x.PathRoot;
+                    if(!sudokuV2 && !x.HTTPMaskMultiplex.empty())
+                        httpmask["multiplex"] = x.HTTPMaskMultiplex;
+                    singleproxy["httpmask"] = httpmask;
+                }
             }
             if(!tfo.is_undef())
                 singleproxy["tfo"] = tfo.get();
@@ -4483,14 +4507,22 @@ std::string proxyToSingle(std::vector<Proxy> &nodes, int types, extra_settings &
             proxyStr = "sudoku://" + hostname + ":" + port;
             if(!x.Key.empty())
                 proxyStr += "?" + std::string("key=") + urlEncode(x.Key);
+            if(!x.ServerKey.empty())
+                proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("server-key=") + urlEncode(x.ServerKey);
             if(!x.AEAD.empty())
                 proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("aead-method=") + urlEncode(x.AEAD);
             if(x.PaddingMin > 0)
                 proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("padding-min=") + std::to_string(x.PaddingMin);
             if(x.PaddingMax > 0)
                 proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("padding-max=") + std::to_string(x.PaddingMax);
+            if(x.PaddingRate >= 0)
+                proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("padding-rate=") + paddingRateToString(x.PaddingRate);
             if(!x.TableType.empty())
                 proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("table-type=") + urlEncode(x.TableType);
+            if(!x.UDPMode.empty())
+                proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("udp-mode=") + urlEncode(x.UDPMode);
+            if(x.Conns > 0)
+                proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("conns=") + std::to_string(x.Conns);
             if(!x.HTTPMask.is_undef())
                 proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("http-mask=") + (x.HTTPMask.get() ? "1" : "0");
             if(!x.HTTPMaskMode.empty())

@@ -554,7 +554,13 @@ struct Proxy
     String AEAD;
     int PaddingMin = 0;
     int PaddingMax = 0;
+    double PaddingRate = -1; // [0, 1] when set; negative means unset
     String TableType;
+    // Sudoku v2 (tsudoku) fields. A non-empty ServerKey selects v2, where Key is
+    // the user's private key instead of the shared PSK.
+    String ServerKey;
+    String UDPMode; // "on" (default), "off" or "force"
+    int Conns = 0;  // session pool size, 0 means mihomo's default
 
     // TrustTunnel-specific
     tribool HealthCheck;
