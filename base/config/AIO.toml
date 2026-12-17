@@ -1337,7 +1337,7 @@ rule = [
     "[]🇺🇦 乌克兰-Media",
     "[]🇻🇳 越南-Media",
 ]
-# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/png/ChatGPT.png"
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/png/AI-Oversea.png"
 
 [[custom_groups]]
 name = "🥥 DNS Improvement"
