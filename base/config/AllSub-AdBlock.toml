@@ -1214,7 +1214,7 @@ name = "🕸️ 局域网服务"
 type = "select"
 disable_udp = false
 rule = ["[]🎯 直连服务", "[]🍖 默认代理"]
-# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/LocalLAN.png"
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/png/LocalLAN.png"
 
 [[custom_groups]]
 name = "🚀 SpeedTest"
@@ -1946,7 +1946,7 @@ name = "⏰ 时间校准"
 type = "select"
 disable_udp = false
 rule = ["[]🎯 直连服务"]
-# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/Clock.png"
+# icon = "https://raw.githubusercontent.com/LM-Firefly/Qure/main/IconSet/Color/png/Clock.png"
 
 
 [[rulesets]]
