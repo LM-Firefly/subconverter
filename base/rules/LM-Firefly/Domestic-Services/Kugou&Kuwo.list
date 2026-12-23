@@ -10,10 +10,6 @@ DOMAIN-SUFFIX,kugou.com
 DOMAIN-SUFFIX,kugou.net
 DOMAIN-SUFFIX,kugouipv6.com
 DOMAIN-SUFFIX,kumi.com
-## >> 说吧网
-DOMAIN-SUFFIX,shuoba.com
-DOMAIN-SUFFIX,shuoba.me
-DOMAIN-SUFFIX,shuoba.org
 DOMAIN-SUFFIX,fanxingliveshow.com
 DOMAIN-SUFFIX,kugouaudio.com
 DOMAIN-SUFFIX,kugoukid.com
@@ -23,6 +19,10 @@ DOMAIN-SUFFIX,kugousenior.com
 DOMAIN-SUFFIX,kugoustore.com
 DOMAIN-SUFFIX,kugouvoice.com
 DOMAIN-SUFFIX,kugouyouth.com
+## >> 说吧网
+DOMAIN-SUFFIX,shuoba.com
+DOMAIN-SUFFIX,shuoba.me
+DOMAIN-SUFFIX,shuoba.org
 ## > 酷我
 DOMAIN-SUFFIX,tingkanbao.com
 DOMAIN-SUFFIX,kuwo.cn

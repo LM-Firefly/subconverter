@@ -7,14 +7,6 @@ DOMAIN-SUFFIX,sfdcdigital.com
 DOMAIN-SUFFIX,sfdcstatic.com
 DOMAIN-SUFFIX,trailblazer.me
 DOMAIN-SUFFIX,trailhead.com
-## >> Heroku
-DOMAIN-SUFFIX,heroku.com
-DOMAIN-SUFFIX,herokuapp.com
-DOMAIN-SUFFIX,herokucdn.com
-## >> Mulesoft
-DOMAIN-SUFFIX,mulesoft.com
-## >> Tableau
-DOMAIN-SUFFIX,tableau.com
 DOMAIN-SUFFIX,appcloud.com
 DOMAIN-SUFFIX,appexchange.com
 DOMAIN-SUFFIX,attic.io
@@ -49,3 +41,11 @@ DOMAIN-SUFFIX,social.com
 DOMAIN-SUFFIX,steelbrick.com
 DOMAIN-SUFFIX,twinprime.com
 DOMAIN-SUFFIX,weinvoiceit.com
+## >> Heroku
+DOMAIN-SUFFIX,heroku.com
+DOMAIN-SUFFIX,herokuapp.com
+DOMAIN-SUFFIX,herokucdn.com
+## >> Mulesoft
+DOMAIN-SUFFIX,mulesoft.com
+## >> Tableau
+DOMAIN-SUFFIX,tableau.com

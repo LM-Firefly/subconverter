@@ -8,28 +8,6 @@ DOMAIN-SUFFIX,nbcsports.h-cdn.com
 DOMAIN-SUFFIX,nbcuni.com
 DOMAIN-SUFFIX,s-nbcnews.com
 DOMAIN-SUFFIX,usanetwork.com
-## >> BravoTV
-DOMAIN-SUFFIX,bravotv.com
-## >> CNBC
-DOMAIN-SUFFIX,cnbc.com
-DOMAIN-SUFFIX,cnbcfm.com
-DOMAIN-SUFFIX,nbcudigitaladops.com
-## >> EL Universo
-DOMAIN-SUFFIX,eluniverso.com
-## >> E!
-DOMAIN-SUFFIX,eonline.com
-## >> MSNBC
-DOMAIN-SUFFIX,msnbc.com
-## >> Oxygen
-DOMAIN-SUFFIX,oxygen.com
-## >> PeacockTV
-DOMAIN-SUFFIX,peacocktv.com
-## >> SYFY
-DOMAIN-SUFFIX,syfy.com
-## >> Telemundo
-DOMAIN-SUFFIX,telemundo.com
-## >> Universalkids
-DOMAIN-SUFFIX,universalkids.com
 DOMAIN-SUFFIX,dreamworks.com
 DOMAIN-SUFFIX,focusfeatures.com
 DOMAIN-SUFFIX,hayu.com
@@ -53,3 +31,25 @@ DOMAIN-SUFFIX,universalstudioshollywood.com
 DOMAIN-SUFFIX,universalukproject.co.uk
 DOMAIN-SUFFIX,uphe.com
 DOMAIN-SUFFIX,usj.co.jp
+## >> BravoTV
+DOMAIN-SUFFIX,bravotv.com
+## >> CNBC
+DOMAIN-SUFFIX,cnbc.com
+DOMAIN-SUFFIX,cnbcfm.com
+DOMAIN-SUFFIX,nbcudigitaladops.com
+## >> EL Universo
+DOMAIN-SUFFIX,eluniverso.com
+## >> E!
+DOMAIN-SUFFIX,eonline.com
+## >> MSNBC
+DOMAIN-SUFFIX,msnbc.com
+## >> Oxygen
+DOMAIN-SUFFIX,oxygen.com
+## >> PeacockTV
+DOMAIN-SUFFIX,peacocktv.com
+## >> SYFY
+DOMAIN-SUFFIX,syfy.com
+## >> Telemundo
+DOMAIN-SUFFIX,telemundo.com
+## >> Universalkids
+DOMAIN-SUFFIX,universalkids.com

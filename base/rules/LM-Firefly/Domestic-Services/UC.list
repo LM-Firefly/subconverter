@@ -1,4 +1,4 @@
-## > UC
+## >> UC
 DOMAIN-SUFFIX,appchaoshi.cn
 DOMAIN-SUFFIX,open-uc.cn
 DOMAIN-SUFFIX,yun.cn
@@ -36,5 +36,6 @@ DOMAIN-SUFFIX,ucdesk.cn
 DOMAIN-SUFFIX,ucweb.com
 DOMAIN-SUFFIX,uc-test.cn
 DOMAIN-SUFFIX,uc-test.com
+DOMAIN-SUFFIX,uczzd.cn
 ## >> Quark浏览器
 DOMAIN-SUFFIX,myquark.cn

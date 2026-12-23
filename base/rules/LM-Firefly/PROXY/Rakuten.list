@@ -15,9 +15,6 @@ DOMAIN-SUFFIX,rakuten.tw
 DOMAIN-SUFFIX,rclon.com
 DOMAIN-SUFFIX,rebates.jp
 DOMAIN-SUFFIX,showtime.co.jp
-## >> Viber
-DOMAIN-SUFFIX,viber.co.jp
-DOMAIN-SUFFIX,viber.com
 DOMAIN-SUFFIX,bfads.net
 DOMAIN-SUFFIX,buyservices.com
 DOMAIN-SUFFIX,ebates.ca
@@ -32,3 +29,6 @@ DOMAIN-SUFFIX,rrcbsn.com
 DOMAIN-SUFFIX,vbcdn.com
 DOMAIN-SUFFIX,vbcdn.net
 DOMAIN-SUFFIX,viber.me
+## >> Viber
+DOMAIN-SUFFIX,viber.co.jp
+DOMAIN-SUFFIX,viber.com

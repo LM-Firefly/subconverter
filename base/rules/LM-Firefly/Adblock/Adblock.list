@@ -2627,6 +2627,13 @@ DOMAIN-SUFFIX,googlesyndication-cn.com
 DOMAIN-SUFFIX,googletagmanager-cn.com
 DOMAIN-SUFFIX,marketingplatform.google.com
 DOMAIN-SUFFIX,urchin.com
+DOMAIN-SUFFIX,admob.com
+DOMAIN,app-analytics-services.com
+DOMAIN,app-measurement-cn.com
+DOMAIN,google-analytics-cn.com
+DOMAIN,googleoptimize-cn.com
+DOMAIN,googlesyndication-cn.com
+DOMAIN,googletagmanager-cn.com
 ## > Gorilla Nation-ads
 DOMAIN-SUFFIX,geo.gorillanation.com
 DOMAIN-SUFFIX,analytics.gorillanation.com
@@ -3133,6 +3140,8 @@ DOMAIN-SUFFIX,adbkwai.com
 DOMAIN-SUFFIX,adkwai.com
 DOMAIN-SUFFIX,adukwai.com
 DOMAIN-SUFFIX,e.kuaishou.cn
+## > KuroGames-ads
+DOMAIN-SUFFIX,kurogames-ads.com
 ## > [快搜] com.questions.liteai
 DOMAIN,lf-cdn-tos.bytescm.com
 DOMAIN,mssdk.volces.com

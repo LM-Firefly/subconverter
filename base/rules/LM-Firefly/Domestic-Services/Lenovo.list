@@ -20,21 +20,6 @@ DOMAIN-SUFFIX,thinkpad.com
 DOMAIN-SUFFIX,zhiliaowenda.com.cn
 DOMAIN-SUFFIX,联想职教集团.cn
 DOMAIN-SUFFIX,联想职教集团.com
-## >> 神奇工场
-DOMAIN-SUFFIX,fm365.com
-DOMAIN-SUFFIX,lenauth.com
-DOMAIN-SUFFIX,lx.pub
-DOMAIN-SUFFIX,lx.run
-DOMAIN-SUFFIX,zui.cn
-DOMAIN-SUFFIX,zui.com
-DOMAIN-SUFFIX,zuk.cn
-DOMAIN-SUFFIX,zuk.com
-DOMAIN-SUFFIX,zuk.com.cn
-## >> 巨会玩游戏网站
-DOMAIN-SUFFIX,jhwan.com.cn
-DOMAIN-SUFFIX,juhuiwan.com
-DOMAIN-SUFFIX,juhuiwan.com.cn
-DOMAIN-SUFFIX,juhuiwan.net
 DOMAIN-SUFFIX,baiying.cn
 DOMAIN-SUFFIX,baiying.com.cn
 DOMAIN-SUFFIX,bestrhy.com
@@ -63,3 +48,18 @@ DOMAIN-SUFFIX,thinkprinter.cn
 DOMAIN-SUFFIX,thinkprinter.com.cn
 DOMAIN-SUFFIX,thinkprinter.net
 DOMAIN-SUFFIX,zxsales.cn
+## >> 神奇工场
+DOMAIN-SUFFIX,fm365.com
+DOMAIN-SUFFIX,lenauth.com
+DOMAIN-SUFFIX,lx.pub
+DOMAIN-SUFFIX,lx.run
+DOMAIN-SUFFIX,zui.cn
+DOMAIN-SUFFIX,zui.com
+DOMAIN-SUFFIX,zuk.cn
+DOMAIN-SUFFIX,zuk.com
+DOMAIN-SUFFIX,zuk.com.cn
+## >> 巨会玩游戏网站
+DOMAIN-SUFFIX,jhwan.com.cn
+DOMAIN-SUFFIX,juhuiwan.com
+DOMAIN-SUFFIX,juhuiwan.com.cn
+DOMAIN-SUFFIX,juhuiwan.net

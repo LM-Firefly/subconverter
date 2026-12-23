@@ -287,28 +287,72 @@ DOMAIN-SUFFIX,menu-static.gog-statics.com
 DOMAIN-SUFFIX,productcard.gog-statics.com
 DOMAIN-SUFFIX,static-login.gog-statics.com
 DOMAIN-SUFFIX,www4-static.gog-statics.com
-## >> HoYoverse
-DOMAIN-SUFFIX,hoyoverse.com
-## >> 崩壞3
-DOMAIN-SUFFIX,honkaiimpact3.com
-## >> 短网址
-DOMAIN-SUFFIX,hoyo.link
-## >> HoYoLab
-DOMAIN-SUFFIX,hoyolab.com
-## >> 绝区零
-DOMAIN-SUFFIX,juequling.com
-## >> n0va
-DOMAIN-SUFFIX,n0vadesktop.com
-## >> 未定事件簿
-DOMAIN-SUFFIX,themisweeps.com
-## >> 星穹鐵道
-DOMAIN-SUFFIX,honkaistarrail.com
-DOMAIN-SUFFIX,starrails.com
-## >> 原神
-DOMAIN-SUFFIX,genshinimpact.com
 DOMAIN-SUFFIX,gog-services.com
 DOMAIN-SUFFIX,gogalaxy.com
 DOMAIN,gog-cdn-lumen.secure2.footprint.net
+## > 米哈游
+DOMAIN-SUFFIX,hygxbgd.com
+DOMAIN-SUFFIX,mhystatic.com
+DOMAIN-SUFFIX,mhyurl.cn
+DOMAIN-SUFFIX,mihayo.com
+DOMAIN-SUFFIX,mihayou.com
+DOMAIN-SUFFIX,mihoyo.com
+DOMAIN-SUFFIX,mihoyocg.com
+DOMAIN-SUFFIX,mihoyocloud.com
+DOMAIN-SUFFIX,mihoyogift.com
+DOMAIN-SUFFIX,mihoyomall.com
+DOMAIN-SUFFIX,miyoushe.com
+DOMAIN-SUFFIX,zenlesszonezero.com
+DOMAIN-REGEX,^.+-mihayo\.akamaized\.net$
+## >> 崩坏2
+DOMAIN-SUFFIX,benghuai.com
+## >> 崩坏3
+DOMAIN-SUFFIX,bh3.com
+## >> 星穹铁道
+DOMAIN-SUFFIX,bhsr.com
+## >> 未定事件簿
+DOMAIN-SUFFIX,themisweeps.com
+## >> 原神
+DOMAIN-SUFFIX,yuanshen.com
+## >>绝区零
+DOMAIN-SUFFIX,juequling.com
+## >> Ads/tracking
+DOMAIN-SUFFIX,log-upload.mihoyo.com
+## >> HoYoverse
+DOMAIN-SUFFIX,hoyoverse.com
+## >> 原神-OverSea
+DOMAIN-SUFFIX,genshinimpact.com
+## >> 崩壞3
+DOMAIN-SUFFIX,honkaiimpact3.com
+## >> 星穹鐵道
+DOMAIN-SUFFIX,honkaistarrail.com
+DOMAIN-SUFFIX,starrails.com
+## >> 短網址
+DOMAIN-SUFFIX,hoyo.link
+## >> HoYoLab
+DOMAIN-SUFFIX,hoyolab.com
+## >> n0va
+DOMAIN-SUFFIX,n0vadesktop.com
+## >> 絕區零(Zenless Zone Zero)
+DOMAIN-SUFFIX,zenlesszonezero.com
+## >> MiHoYo-ads-OverSea
+DOMAIN-SUFFIX,log-upload-os.hoyoverse.com
+## > KuroGames
+## >> 库洛中国
+DOMAIN-SUFFIX,aki-game.com
+DOMAIN-SUFFIX,aki-game2.com
+DOMAIN-SUFFIX,kurobbs.com
+DOMAIN-SUFFIX,kurogame.com
+DOMAIN-SUFFIX,kurogame.xyz
+DOMAIN-SUFFIX,kurogames-ads.com
+DOMAIN-SUFFIX,kurogames.com
+DOMAIN-SUFFIX,wutheringwaves.cn
+## >> 库洛国际服
+DOMAIN-SUFFIX,aki-game.net
+DOMAIN-SUFFIX,aki-game2.net
+DOMAIN-SUFFIX,kurogame-service.com
+DOMAIN-SUFFIX,kurogame.net
+DOMAIN-SUFFIX,kurogames.net
 ## > Nintendo
 DOMAIN-SUFFIX,100classicbooks.com
 DOMAIN-SUFFIX,amiibo.com
@@ -454,6 +498,9 @@ DOMAIN-SUFFIX,playstation.com
 DOMAIN-SUFFIX,playstation.net
 DOMAIN-SUFFIX,playstationnetwork.com
 DOMAIN-SUFFIX,sonyentertainmentnetwork.com
+## > ProjectSEKAI
+DOMAIN-SUFFIX,pjsekai.sega.jp
+DOMAIN-SUFFIX,sekai.colorfulpalette.org
 ## > Purikonejp
 DOMAIN-SUFFIX,api-priconne-redive.cygames.jp
 DOMAIN-SUFFIX,omotenashi.cygames.jp
@@ -481,6 +528,18 @@ DOMAIN-SUFFIX,riotpoints.com
 DOMAIN-SUFFIX,rstatic.net
 DOMAIN-SUFFIX,supremacy.com
 DOMAIN-SUFFIX,supremacy.net
+DOMAIN-SUFFIX,emea-competitiveops.com
+DOMAIN-SUFFIX,playriftbound.com
+DOMAIN-SUFFIX,playruneterra.com
+DOMAIN-SUFFIX,rdatasrv.net
+DOMAIN-SUFFIX,rgmerch.io
+DOMAIN-SUFFIX,riot-store.co.kr
+DOMAIN-SUFFIX,riotcdn.com
+DOMAIN-SUFFIX,riotesports.com
+DOMAIN-SUFFIX,riotesportsdata.com
+DOMAIN-SUFFIX,riotgames.io
+DOMAIN-SUFFIX,riotsports.com
+DOMAIN-SUFFIX,tellstones.com
 ## >> League of Lengends
 DOMAIN-SUFFIX,championshipseriesleague.com
 DOMAIN-SUFFIX,lcsmerch.com
@@ -511,12 +570,21 @@ DOMAIN-SUFFIX,lpl.com.cn
 DOMAIN-SUFFIX,pvp.net
 DOMAIN-SUFFIX,pvp.tv
 DOMAIN-SUFFIX,ulol.com
+DOMAIN-SUFFIX,arcane.com
+DOMAIN-SUFFIX,competetft.com
+DOMAIN-SUFFIX,teamfighttactics.com
+DOMAIN-SUFFIX,wildriftesports.com
 ## >> Valorant
 DOMAIN-SUFFIX,playvalorant.com
+DOMAIN-SUFFIX,valorantesports.com
 ## >> Riot Forge
 DOMAIN-SUFFIX,convrgencegame.com
 DOMAIN-SUFFIX,riotforgegames.com
 DOMAIN-SUFFIX,ruinedking.com
+DOMAIN-SUFFIX,bandletale.com
+DOMAIN-SUFFIX,hextechmayhem.com
+DOMAIN-SUFFIX,songofnunu.com
+DOMAIN-SUFFIX,themageseeker.com
 ## > Rockstar
 DOMAIN-SUFFIX,rockstargames.com
 DOMAIN-SUFFIX,rsg.sc

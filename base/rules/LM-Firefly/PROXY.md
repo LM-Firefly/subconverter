@@ -642,7 +642,7 @@
 
 - # [Google](https://github.com/LM-Firefly/Rules/blob/master/PROXY/Google.list)
 
-  - ## AMP
+  - ## Alphabet Inc.
 
   - ## Android
 
@@ -701,5 +701,3 @@
   - ## All .グーグル domains
 
   - ## Others
-
-  - ## Alphabet Inc.

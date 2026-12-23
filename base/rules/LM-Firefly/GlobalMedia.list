@@ -1778,6 +1778,7 @@ DOMAIN,sonyliveevents-nonssai.akamaized.net
 DOMAIN-SUFFIX,sndcdn.com
 DOMAIN-SUFFIX,soundcloud.com
 DOMAIN-SUFFIX,soundcloud.cloud
+DOMAIN-SUFFIX,p-cdn.us
 ## > Spotify
 PROCESS-NAME,com.spotify.music
 USER-AGENT,Spotify*
@@ -2199,6 +2200,9 @@ IP-CIDR,172.110.32.0/21,no-resolve
 IP-CIDR,216.73.80.0/20,no-resolve
 IP-CIDR6,2620:120:e000::/40,no-resolve
 DOMAIN-SUFFIX,youtube-3rd-party.com
+DOMAIN-SUFFIX,youtube-ui.l.google.com
+DOMAIN-SUFFIX,youtube.googleapis.com
+DOMAIN-SUFFIX,youtubeembeddedplayer.googleapis.com
 ## > ZeeTV
 DOMAIN-SUFFIX,z5.app
 DOMAIN-SUFFIX,z5.com
