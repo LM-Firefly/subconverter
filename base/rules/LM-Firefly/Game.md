@@ -84,24 +84,6 @@ Game
 
 - # [Gog](https://github.com/LM-Firefly/Rules/blob/master/Game/Gog.list)
 
-- # [HoYoverse](https://github.com/LM-Firefly/Rules/blob/master/Game/HoYoverse.list)
-
-  - ## 崩壞3
-
-  - ## 短网址
-
-  - ## HoYoLab
-
-  - ## 绝区零
-
-  - ## n0va
-
-  - ## 未定事件簿
-
-  - ## 星穹鐵道
-
-  - ## 原神
-
 - # [KuroGames](https://github.com/LM-Firefly/Rules/blob/master/Game/KuroGames.list)
 
   - ## 库洛中国
