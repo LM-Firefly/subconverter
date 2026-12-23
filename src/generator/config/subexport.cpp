@@ -4,6 +4,7 @@
 #include <cmath>
 #include <climits>
 #include <cctype>
+#include <map>
 #include <unordered_set>
 
 #include "config/regmatch.h"
@@ -3060,6 +3061,31 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
     else
         yamlnode["Proxy"] = proxies;
 
+    // Collect icons of existing policy groups in the base config, so that a group
+    // regenerated under the same name keeps its icon (previously icons were dropped).
+    std::map<std::string, std::string> original_group_icons;
+    for(const char *section_name : {"proxy-groups", "Proxy Group"})
+    {
+        YAML::Node groups = yamlnode[section_name];
+        if(!groups || !groups.IsSequence())
+            continue;
+        for(auto group : groups)
+        {
+            if(!group.IsMap() || !group["name"] || !group["name"].IsScalar())
+                continue;
+            std::string icon;
+            if(group["icon"] && group["icon"].IsScalar())
+                icon = group["icon"].as<std::string>();
+            else if(group["icon-url"] && group["icon-url"].IsScalar())
+                icon = group["icon-url"].as<std::string>();
+            else if(group["img-url"] && group["img-url"].IsScalar())
+                icon = group["img-url"].as<std::string>();
+            icon = group_icon::normalize(icon);
+            std::string name = group["name"].as<std::string>();
+            if(!icon.empty() && original_group_icons.find(name) == original_group_icons.end())
+                original_group_icons[name] = std::move(icon);
+        }
+    }
 
     for(const ProxyGroupConfig &x : extra_proxy_group)
     {
@@ -3071,6 +3097,15 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
             singlegroup["type"] = "url-test";
         else
             singlegroup["type"] = x.TypeStr();
+        std::string icon_url = x.Icon;
+        if(icon_url.empty())
+        {
+            auto icon_iter = original_group_icons.find(x.Name);
+            if(icon_iter != original_group_icons.end())
+                icon_url = icon_iter->second;
+        }
+        if(!icon_url.empty())
+            singlegroup["icon"] = icon_url;
 
         switch(x.Type)
         {
@@ -3938,6 +3973,27 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
     ini.set_current_section("Proxy Group");
     ini.get_items(original_groups);
     ini.erase_section();
+
+    // Surge uses "icon-url", while Loon/QuantumultX use "img-url". Both spellings are
+    // accepted here so that a base config written for the sibling format keeps its icons.
+    std::map<std::string, std::string> original_group_icons;
+    for(const auto &item : original_groups)
+    {
+        std::string icon = group_icon::extract(item.second);
+        std::string name = trim(item.first);
+        if(!icon.empty() && original_group_icons.find(name) == original_group_icons.end())
+            original_group_icons[name] = std::move(icon);
+    }
+    auto resolveGroupIcon = [&original_group_icons](const ProxyGroupConfig &group) -> std::string
+    {
+        if(!group.Icon.empty())
+            return group.Icon;
+        auto iter = original_group_icons.find(group.Name);
+        return iter == original_group_icons.end() ? "" : iter->second;
+    };
+    // Surfboard shares this generator but does not document group icon support.
+    const bool group_icon_supported = surge_ver != -3;
+
     for(const ProxyGroupConfig &x : extra_proxy_group)
     {
         string_array filtered_nodelist;
@@ -3957,6 +4013,12 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
         case ProxyGroupType::SSID:
             group = x.TypeStr() + ",default=" + x.Proxies[0] + ",";
                 group += join(x.Proxies.begin() + 1, x.Proxies.end(), ",");
+            if(group_icon_supported)
+            {
+                std::string icon_url = resolveGroupIcon(x);
+                if(!icon_url.empty())
+                    group += ",icon-url=" + icon_url;
+            }
                 ini.set("{NONAME}", x.Name + " = " + group); //insert order
             continue;
         default:
@@ -3997,16 +4059,11 @@ std::string proxyToSurge(std::vector<Proxy> &nodes, const std::string &base_conf
                 group += ",evaluate-before-use=" + x.EvaluateBeforeUse.get_str();
         }
 
-        auto iter = original_groups.find(x.Name);
-        if(iter != original_groups.end())
+        if(group_icon_supported)
         {
-            string_array vArray = split(iter->second, ",");
-            if(vArray.size() > 1)
-            {
-                std::string content = trim(vArray[vArray.size() - 1]);
-                if(content.find("icon-url") == 0)
-                    group += "," + content;
-            }
+            std::string icon_url = resolveGroupIcon(x);
+            if(!icon_url.empty())
+                group += ",icon-url=" + icon_url;
         }
 
         ini.set("{NONAME}", x.Name + " = " + group); //insert order
@@ -5510,6 +5567,27 @@ void proxyToQuanX(std::vector<Proxy> &nodes, INIReader &ini, std::vector<Ruleset
     ini.get_items(original_groups);
     ini.erase_section();
 
+    // QuantumultX spells the icon "img-url"; "icon-url" is accepted as a fallback.
+    std::map<std::string, std::string> original_group_icons;
+    for(const auto &item : original_groups)
+    {
+        const std::string &data = item.second;
+        std::string::size_type cpos = data.find(',');
+        if(cpos == std::string::npos)
+            continue;
+        std::string icon = group_icon::extract(data);
+        std::string name = trim(data.substr(0, cpos));
+        if(!icon.empty() && original_group_icons.find(name) == original_group_icons.end())
+            original_group_icons[name] = std::move(icon);
+    }
+    auto resolveGroupIcon = [&original_group_icons](const ProxyGroupConfig &group) -> std::string
+    {
+        if(!group.Icon.empty())
+            return group.Icon;
+        auto iter = original_group_icons.find(group.Name);
+        return iter == original_group_icons.end() ? "" : iter->second;
+    };
+
     for(const ProxyGroupConfig &x : extra_proxy_group)
     {
         std::string type;
@@ -5550,25 +5628,6 @@ void proxyToQuanX(std::vector<Proxy> &nodes, INIReader &ini, std::vector<Ruleset
                 type = "static";
         }
 
-        auto iter = std::find_if(original_groups.begin(), original_groups.end(), [&](const string_multimap::value_type &n)
-        {
-            std::string groupdata = n.second;
-            std::string::size_type cpos = groupdata.find(',');
-            if(cpos != std::string::npos)
-                return trim(groupdata.substr(0, cpos)) == x.Name;
-            else
-                return false;
-        });
-        if(iter != original_groups.end())
-        {
-            string_array vArray = split(iter->second, ",");
-            if(vArray.size() > 1)
-            {
-                if(trim(vArray[vArray.size() - 1]).find("img-url") == 0)
-                    filtered_nodelist.emplace_back(trim(vArray[vArray.size() - 1]));
-            }
-        }
-
         std::string proxies = join(filtered_nodelist, ", ");
 
         std::string singlegroup = type + "=" + x.Name + ", " + proxies;
@@ -5577,6 +5636,11 @@ void proxyToQuanX(std::vector<Proxy> &nodes, INIReader &ini, std::vector<Ruleset
             singlegroup += ", check-interval=" + std::to_string(x.Interval);
             if(x.Tolerance > 0)
                 singlegroup += ", tolerance=" + std::to_string(x.Tolerance);
+        }
+        {
+            std::string icon_url = resolveGroupIcon(x);
+            if(!icon_url.empty())
+                singlegroup += ", img-url=" + icon_url;
         }
         ini.set("{NONAME}", singlegroup);
     }
@@ -6204,6 +6268,24 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
     ini.get_items(original_groups);
     ini.erase_section();
 
+    // Loon spells the icon "img-url"; "icon-url" (Surge spelling) is accepted as a
+    // fallback so a Surge-style base config keeps its icons.
+    std::map<std::string, std::string> original_group_icons;
+    for(const auto &item : original_groups)
+    {
+        std::string icon = group_icon::extract(item.second);
+        std::string name = trim(item.first);
+        if(!icon.empty() && original_group_icons.find(name) == original_group_icons.end())
+            original_group_icons[name] = std::move(icon);
+    }
+    auto resolveGroupIcon = [&original_group_icons](const ProxyGroupConfig &group) -> std::string
+    {
+        if(!group.Icon.empty())
+            return group.Icon;
+        auto iter = original_group_icons.find(group.Name);
+        return iter == original_group_icons.end() ? "" : iter->second;
+    };
+
     for(const ProxyGroupConfig &x : extra_proxy_group)
     {
         string_array filtered_nodelist;
@@ -6221,6 +6303,11 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
                 continue;
             group = x.TypeStr() + ",default=" + x.Proxies[0] + ",";
             group += join(x.Proxies.begin() + 1, x.Proxies.end(), ",");
+            {
+                std::string icon_url = resolveGroupIcon(x);
+                if(!icon_url.empty())
+                    group += ",img-url=" + icon_url;
+            }
                 ini.set("{NONAME}", x.Name + " = " + group); //insert order
             continue;
         default:
@@ -6232,21 +6319,6 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
 
         if(filtered_nodelist.empty())
             filtered_nodelist.emplace_back("DIRECT");
-
-        auto iter = std::find_if(original_groups.begin(), original_groups.end(), [&](const string_multimap::value_type &n)
-        {
-            return trim(n.first) == x.Name;
-        });
-
-        if(iter != original_groups.end())
-        {
-            string_array vArray = split(iter->second, ",");
-            if(vArray.size() > 1)
-            {
-                if(trim(vArray[vArray.size() - 1]).find("img-url") == 0)
-                    filtered_nodelist.emplace_back(trim(vArray[vArray.size() - 1]));
-            }
-        }
 
         group = x.TypeStr() + ",";
         /*
@@ -6270,6 +6342,12 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
             }
             if(x.Type == ProxyGroupType::Fallback)
                 group += ",max-timeout=" + std::to_string(x.Timeout);
+        }
+
+        {
+            std::string icon_url = resolveGroupIcon(x);
+            if(!icon_url.empty())
+                group += ",img-url=" + icon_url;
         }
 
         ini.set("{NONAME}", x.Name + " = " + group); //insert order
@@ -6299,38 +6377,86 @@ static std::string formatSingBoxInterval(Integer interval)
     return result;
 }
 
+static void addHeaders(rapidjson::Value &transport, const Proxy &x, rapidjson::MemoryPoolAllocator<> &allocator)
+{
+    rapidjson::Value headers(rapidjson::kObjectType);
+    if(!x.Host.empty())
+        headers.AddMember("Host", rapidjson::StringRef(x.Host.c_str()), allocator);
+    if(!x.Edge.empty())
+        headers.AddMember("Edge", rapidjson::StringRef(x.Edge.c_str()), allocator);
+    transport.AddMember("headers", headers, allocator);
+}
+
 static rapidjson::Value buildSingBoxTransport(const Proxy& proxy, rapidjson::MemoryPoolAllocator<>& allocator)
 {
     rapidjson::Value transport(rapidjson::kObjectType);
+    const bool http_upgrade = !proxy.V2rayHttpUpgrade.is_undef() && proxy.V2rayHttpUpgrade.get();
     switch (hash_(proxy.TransferProtocol))
     {
         case "http"_hash:
+        case "h2"_hash:
         {
-            if (!proxy.Host.empty())
-                transport.AddMember("host", rapidjson::StringRef(proxy.Host.c_str()), allocator);
-            [[fallthrough]];
+            transport.AddMember("type", "http", allocator);
+            if (!proxy.H2Hosts.empty())
+            {
+                rapidjson::Value hosts(rapidjson::kArrayType);
+                for (const auto &item : proxy.H2Hosts)
+                    hosts.PushBack(rapidjson::Value(item.c_str(), allocator), allocator);
+                transport.AddMember("host", hosts, allocator);
+            }
+            else if (!proxy.Host.empty())
+            {
+                rapidjson::Value hosts(rapidjson::kArrayType);
+                hosts.PushBack(rapidjson::Value(proxy.Host.c_str(), allocator), allocator);
+                transport.AddMember("host", hosts, allocator);
+            }
+            transport.AddMember("path", rapidjson::Value(proxy.Path.empty() ? "/" : proxy.Path.c_str(), allocator), allocator);
+            transport.AddMember("method", "GET", allocator);
+            addHeaders(transport, proxy, allocator);
+            break;
         }
         case "ws"_hash:
         {
-            transport.AddMember("type", rapidjson::StringRef(proxy.TransferProtocol.c_str()), allocator);
-            if (proxy.Path.empty())
-                transport.AddMember("path", "/", allocator);
+            if (http_upgrade)
+            {
+                transport.AddMember("type", "httpupgrade", allocator);
+                if (!proxy.Host.empty())
+                    transport.AddMember("host", rapidjson::Value(proxy.Host.c_str(), allocator), allocator);
+            }
             else
-                transport.AddMember("path", rapidjson::StringRef(proxy.Path.c_str()), allocator);
-
-            rapidjson::Value headers(rapidjson::kObjectType);
+            {
+                transport.AddMember("type", "ws", allocator);
+                if (proxy.WsMaxEarlyData > 0)
+                {
+                    transport.AddMember("max_early_data", proxy.WsMaxEarlyData, allocator);
+                    if (!proxy.WsEarlyDataHeaderName.empty())
+                        transport.AddMember("early_data_header_name", rapidjson::Value(proxy.WsEarlyDataHeaderName.c_str(), allocator), allocator);
+                }
+            }
+            transport.AddMember("path", rapidjson::Value(proxy.Path.empty() ? "/" : proxy.Path.c_str(), allocator), allocator);
+            addHeaders(transport, proxy, allocator);
+            break;
+        }
+        case "httpupgrade"_hash:
+        {
+            transport.AddMember("type", "httpupgrade", allocator);
             if (!proxy.Host.empty())
-                headers.AddMember("Host", rapidjson::StringRef(proxy.Host.c_str()), allocator);
-            if (!proxy.Edge.empty())
-                headers.AddMember("Edge", rapidjson::StringRef(proxy.Edge.c_str()), allocator);
-            transport.AddMember("headers", headers, allocator);
+                transport.AddMember("host", rapidjson::Value(proxy.Host.c_str(), allocator), allocator);
+            transport.AddMember("path", rapidjson::Value(proxy.Path.empty() ? "/" : proxy.Path.c_str(), allocator), allocator);
+            addHeaders(transport, proxy, allocator);
+            break;
+        }
+        case "quic"_hash:
+        {
+            transport.AddMember("type", "quic", allocator);
             break;
         }
         case "grpc"_hash:
         {
             transport.AddMember("type", "grpc", allocator);
-            if (!proxy.Path.empty())
-                transport.AddMember("service_name", rapidjson::StringRef(proxy.Path.c_str()), allocator);
+            const std::string &service_name = !proxy.GrpcServiceName.empty() ? proxy.GrpcServiceName : proxy.Path;
+            if (!service_name.empty())
+                transport.AddMember("service_name", rapidjson::StringRef(service_name.c_str()), allocator);
             break;
         }
         default:
@@ -6347,14 +6473,31 @@ static void addSingBoxCommonMembers(rapidjson::Value &proxy, const Proxy &x, con
     proxy.AddMember("server_port", x.Port, allocator);
 }
 
-static void addHeaders(rapidjson::Value &transport, const Proxy &x, rapidjson::MemoryPoolAllocator<> &allocator)
+static void addSingBoxMultiplex(rapidjson::Value &proxy, const Proxy &x, rapidjson::MemoryPoolAllocator<> &allocator)
 {
-    rapidjson::Value headers(rapidjson::kObjectType);
-    if(!x.Host.empty())
-        headers.AddMember("Host", rapidjson::StringRef(x.Host.c_str()), allocator);
-    if(!x.Edge.empty())
-        headers.AddMember("Edge", rapidjson::StringRef(x.Edge.c_str()), allocator);
-    transport.AddMember("headers", headers, allocator);
+    if (x.SmuxEnabled.is_undef() || !x.SmuxEnabled.get())
+        return;
+
+    rapidjson::Value multiplex(rapidjson::kObjectType);
+    multiplex.AddMember("enabled", true, allocator);
+    if (!x.SmuxProtocol.empty())
+    {
+        const std::string protocol = toLower(trim(x.SmuxProtocol));
+        if (protocol == "smux" || protocol == "yamux" || protocol == "h2mux")
+            multiplex.AddMember("protocol", rapidjson::Value(protocol.c_str(), allocator), allocator);
+    }
+    if (x.SmuxMaxStreams > 0)
+        multiplex.AddMember("max_streams", x.SmuxMaxStreams, allocator);
+    else
+    {
+        if (x.SmuxMaxConnections > 0)
+            multiplex.AddMember("max_connections", x.SmuxMaxConnections, allocator);
+        if (x.SmuxMinStreams > 0)
+            multiplex.AddMember("min_streams", x.SmuxMinStreams, allocator);
+    }
+    if (!x.SmuxPadding.is_undef() && x.SmuxPadding.get())
+        multiplex.AddMember("padding", true, allocator);
+    proxy.AddMember("multiplex", multiplex, allocator);
 }
 
 static rapidjson::Value vectorToJsonArray(const std::vector<std::string> &array, rapidjson::MemoryPoolAllocator<> &allocator)
@@ -6396,7 +6539,7 @@ static rapidjson::Value buildSingBoxHysteria2ServerPorts(const std::string &port
 void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::vector<RulesetContent> &ruleset_content_array, const ProxyGroupConfigs &extra_proxy_group, extra_settings &ext) {
     using namespace rapidjson_ext;
     rapidjson::Document::AllocatorType &allocator = json.GetAllocator();
-    rapidjson::Value outbounds(rapidjson::kArrayType), route(rapidjson::kArrayType);
+    rapidjson::Value outbounds(rapidjson::kArrayType), endpoints(rapidjson::kArrayType), route(rapidjson::kArrayType);
     std::vector<Proxy> nodelist;
     string_array remarks_list;
     std::vector<std::string> Alpn;
@@ -6407,8 +6550,6 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
         outbounds.PushBack(direct, allocator);
         auto reject = buildObject(allocator, "type", "block", "tag", "REJECT");
         outbounds.PushBack(reject, allocator);
-        auto dns = buildObject(allocator, "type", "dns", "tag", "dns-out");
-        outbounds.PushBack(dns, allocator);
     }
 
     for (Proxy &x : nodes)
@@ -6425,6 +6566,7 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
         scv.define(x.AllowInsecure);
         xudp.define(x.XUDP);
         rapidjson::Value proxy(rapidjson::kObjectType);
+        bool is_endpoint = false;
         switch (x.Type)
         {
             case ProxyType::Shadowsocks:
@@ -6439,25 +6581,22 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
                         pluginName = "obfs-local";
                     else if(pluginName == "xray-plugin")
                         pluginName = "v2ray-plugin";
-                    static const std::unordered_set<std::string> allowedPlugins = {"obfs-local", "v2ray-plugin", "shadow-tls", "relay"};
+                    static const std::unordered_set<std::string> allowedPlugins = {"obfs-local", "v2ray-plugin"};
                     if(allowedPlugins.count(pluginName))
                     {
-                        proxy.AddMember("plugin", rapidjson::StringRef(pluginName.c_str()), allocator);
+                        proxy.AddMember("plugin", rapidjson::Value(pluginName.c_str(), allocator), allocator);
                         proxy.AddMember("plugin_opts", rapidjson::StringRef(x.PluginOption.c_str()), allocator);
                     }
+                    else
+                        writeLog(0, "Shadowsocks plugin '" + x.Plugin + "' is not supported by sing-box, ignored: " + x.Remark, LOG_LEVEL_WARNING);
                 }
+                addSingBoxMultiplex(proxy, x, allocator);
                 break;
             }
             case ProxyType::ShadowsocksR:
             {
-                addSingBoxCommonMembers(proxy, x, "shadowsocksr", allocator);
-                proxy.AddMember("method", rapidjson::StringRef(x.EncryptMethod.c_str()), allocator);
-                proxy.AddMember("password", rapidjson::StringRef(x.Password.c_str()), allocator);
-                proxy.AddMember("protocol", rapidjson::StringRef(x.Protocol.c_str()), allocator);
-                proxy.AddMember("protocol_param", rapidjson::StringRef(x.ProtocolParam.c_str()), allocator);
-                proxy.AddMember("obfs", rapidjson::StringRef(x.OBFS.c_str()), allocator);
-                proxy.AddMember("obfs_param", rapidjson::StringRef(x.OBFSParam.c_str()), allocator);
-                break;
+                writeLog(0, "ShadowsocksR is not supported by sing-box since 1.6.0, skipped: " + x.Remark, LOG_LEVEL_WARNING);
+                continue;
             }
             case ProxyType::VMess:
             {
@@ -6465,10 +6604,19 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
                 proxy.AddMember("uuid", rapidjson::StringRef(x.UserId.c_str()), allocator);
                 proxy.AddMember("alter_id", x.AlterId, allocator);
                 proxy.AddMember("security", rapidjson::StringRef(x.EncryptMethod.c_str()), allocator);
+                if(!x.GlobalPadding.is_undef())
+                    proxy.AddMember("global_padding", x.GlobalPadding.get(), allocator);
+                if(!x.AuthenticatedLength.is_undef())
+                    proxy.AddMember("authenticated_length", x.AuthenticatedLength.get(), allocator);
+                if(!x.PacketEncoding.empty())
+                    proxy.AddMember("packet_encoding", rapidjson::StringRef(x.PacketEncoding.c_str()), allocator);
+                else if(xudp && udp)
+                    proxy.AddMember("packet_encoding", "xudp", allocator);
 
                 auto transport = buildSingBoxTransport(x, allocator);
                 if (!transport.ObjectEmpty())
                     proxy.AddMember("transport", transport, allocator);
+                addSingBoxMultiplex(proxy, x, allocator);
                 break;
             }
             case ProxyType::Trojan:
@@ -6479,47 +6627,83 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
                 auto transport = buildSingBoxTransport(x, allocator);
                 if (!transport.ObjectEmpty())
                     proxy.AddMember("transport", transport, allocator);
+                addSingBoxMultiplex(proxy, x, allocator);
                 break;
             }
             case ProxyType::WireGuard:
             {
+                is_endpoint = true;
                 proxy.AddMember("type", "wireguard", allocator);
                 proxy.AddMember("tag", rapidjson::StringRef(x.Remark.c_str()), allocator);
                 rapidjson::Value addresses(rapidjson::kArrayType);
-                addresses.PushBack(rapidjson::StringRef(x.SelfIP.c_str()), allocator);
-                if (!x.SelfIPv6.empty())
-                    addresses.PushBack(rapidjson::StringRef(x.SelfIPv6.c_str()), allocator);
-                proxy.AddMember("local_address", addresses, allocator);
+                auto add_address = [&](const std::string &address) {
+                    std::string value = trim(address);
+                    if (value.empty())
+                        return;
+                    if (value.find('/') == std::string::npos)
+                        value += value.find(':') == std::string::npos ? "/32" : "/128";
+                    addresses.PushBack(rapidjson::Value(value.c_str(), allocator), allocator);
+                };
+                add_address(x.SelfIP);
+                add_address(x.SelfIPv6);
+                proxy.AddMember("address", addresses, allocator);
                 proxy.AddMember("private_key", rapidjson::StringRef(x.PrivateKey.c_str()), allocator);
+                if (x.Mtu > 0)
+                    proxy.AddMember("mtu", x.Mtu, allocator);
 
                 rapidjson::Value peer(rapidjson::kObjectType);
-                peer.AddMember("server", rapidjson::StringRef(x.Hostname.c_str()), allocator);
-                peer.AddMember("server_port", x.Port, allocator);
+                peer.AddMember("address", rapidjson::StringRef(x.Hostname.c_str()), allocator);
+                peer.AddMember("port", x.Port, allocator);
                 peer.AddMember("public_key", rapidjson::StringRef(x.PublicKey.c_str()), allocator);
                 if (!x.PreSharedKey.empty())
                     peer.AddMember("pre_shared_key", rapidjson::StringRef(x.PreSharedKey.c_str()), allocator);
 
                 if (!x.AllowedIPs.empty())
+                    peer.AddMember("allowed_ips", stringArrayToJsonArray(x.AllowedIPs, ",", allocator), allocator);
+                else
                 {
-                    auto allowed_ips = stringArrayToJsonArray(x.AllowedIPs, ",", allocator);
+                    rapidjson::Value allowed_ips(rapidjson::kArrayType);
+                    allowed_ips.PushBack("0.0.0.0/0", allocator);
+                    allowed_ips.PushBack("::/0", allocator);
                     peer.AddMember("allowed_ips", allowed_ips, allocator);
                 }
 
-                if (!x.ClientId.empty())
+                string_array reserved_values = x.Reserved;
+                if (reserved_values.empty() && !x.ClientId.empty())
+                    reserved_values = split(x.ClientId, ",");
+                if (!reserved_values.empty())
                 {
-                    auto reserved = stringArrayToJsonArray(x.ClientId, ",", allocator);
-                    peer.AddMember("reserved", reserved, allocator);
+                    rapidjson::Value reserved(rapidjson::kArrayType);
+                    for (const auto &item : reserved_values)
+                    {
+                        const int value = to_int(trim(item), -1);
+                        if (value < 0 || value > 255)
+                            continue;
+                        rapidjson::Value number(value);
+                        reserved.PushBack(number, allocator);
+                    }
+                    if (reserved.Size() > 0)
+                        peer.AddMember("reserved", reserved, allocator);
                 }
+
+                if (x.KeepAlive > 0)
+                    peer.AddMember("persistent_keepalive_interval", x.KeepAlive, allocator);
 
                 rapidjson::Value peers(rapidjson::kArrayType);
                 peers.PushBack(peer, allocator);
                 proxy.AddMember("peers", peers, allocator);
-                proxy.AddMember("mtu", x.Mtu, allocator);
                 break;
             }
             case ProxyType::Hysteria:
             {
                 addSingBoxCommonMembers(proxy, x, "hysteria", allocator);
+                if (!x.Ports.empty())
+                {
+                    proxy.RemoveMember("server_port");
+                    proxy.AddMember("server_ports", buildSingBoxHysteria2ServerPorts(x.Ports, allocator), allocator);
+                }
+                if (x.HopInterval)
+                    proxy.AddMember("hop_interval", rapidjson::Value(formatSingBoxInterval(x.HopInterval).c_str(), allocator), allocator);
                 if (!x.Up.empty())
                     proxy.AddMember("up_mbps", x.UpSpeed, allocator);
                 if (!x.Down.empty())
@@ -6536,18 +6720,21 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
                     proxy.AddMember("auth", auth_str, allocator);
                 }
                 if (x.RecvWindowConn)
-                    proxy.AddMember("recv_window_conn", x.RecvWindowConn, allocator);
+                    proxy.AddMember("stream_receive_window", x.RecvWindowConn, allocator);
                 if (x.RecvWindow)
-                    proxy.AddMember("recv_window", x.RecvWindow, allocator);
+                    proxy.AddMember("connection_receive_window", x.RecvWindow, allocator);
                 if (!x.DisableMtuDiscovery.is_undef())
-                    proxy.AddMember("disable_mtu_discovery", x.DisableMtuDiscovery.get(), allocator);
+                    proxy.AddMember("disable_path_mtu_discovery", x.DisableMtuDiscovery.get(), allocator);
                 break;
             }
             case ProxyType::Hysteria2:
             {
                 addSingBoxCommonMembers(proxy, x, "hysteria2", allocator);
                 if (!x.Ports.empty())
+                {
+                    proxy.RemoveMember("server_port");
                     proxy.AddMember("server_ports", buildSingBoxHysteria2ServerPorts(x.Ports, allocator), allocator);
+                }
                 if (!x.Up.empty())
                     proxy.AddMember("up_mbps", x.UpSpeed, allocator);
                 if (!x.Down.empty())
@@ -6558,6 +6745,10 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
                     obfs.AddMember("type", rapidjson::StringRef(x.OBFS.c_str()), allocator);
                     if (!x.OBFSParam.empty())
                         obfs.AddMember("password", rapidjson::StringRef(x.OBFSParam.c_str()), allocator);
+                    if (x.ObfsMinPacketSize > 0)
+                        obfs.AddMember("min_packet_size", x.ObfsMinPacketSize, allocator);
+                    if (x.ObfsMaxPacketSize > 0)
+                        obfs.AddMember("max_packet_size", x.ObfsMaxPacketSize, allocator);
                     proxy.AddMember("obfs", obfs, allocator);
                 }
                 if (!x.Password.empty())
@@ -6582,55 +6773,17 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
                 addSingBoxCommonMembers(proxy, x, "vless", allocator);
                 if(!x.UUID.empty())
                     proxy.AddMember("uuid", rapidjson::StringRef(x.UUID.c_str()), allocator);
-                if (!x.Encryption.empty() && x.Encryption != "none")
-                    proxy.AddMember("encryption", rapidjson::StringRef(x.Encryption.c_str()), allocator);
                 if(!x.PacketEncoding.empty())
                     proxy.AddMember("packet_encoding", rapidjson::StringRef(x.PacketEncoding.c_str()), allocator);
                 else if(xudp && udp)
                     proxy.AddMember("packet_encoding", "xudp", allocator);
                 if(!x.Flow.empty())
                     proxy.AddMember("flow", rapidjson::StringRef(x.Flow.c_str()), allocator);
-                rapidjson::Value vlesstransport(rapidjson::kObjectType);
-                rapidjson::Value vlessheaders(rapidjson::kObjectType);
-                switch(hash_(x.TransferProtocol))
-                {
-                    case "tcp"_hash:
-                        break;
-                    case "ws"_hash:
-                        if(x.Path.empty())
-                            vlesstransport.AddMember("path", "/", allocator);
-                        else
-                            vlesstransport.AddMember("path", rapidjson::StringRef(x.Path.c_str()), allocator);
-                        if(!x.Host.empty())
-                            vlessheaders.AddMember("Host", rapidjson::StringRef(x.Host.c_str()), allocator);
-                        if(!x.Edge.empty())
-                            vlessheaders.AddMember("Edge", rapidjson::StringRef(x.Edge.c_str()), allocator);
-                        vlesstransport.AddMember("type", rapidjson::StringRef("ws"), allocator);
-                        addHeaders(vlesstransport, x, allocator);
-                        proxy.AddMember("transport", vlesstransport, allocator);
-                        break;
-                    case "http"_hash:
-                        vlesstransport.AddMember("type", rapidjson::StringRef("http"), allocator);
-                        vlesstransport.AddMember("host", rapidjson::StringRef(x.Host.c_str()), allocator);
-                        vlesstransport.AddMember("method", rapidjson::StringRef("GET"), allocator);
-                        vlesstransport.AddMember("path", rapidjson::StringRef(x.Path.c_str()), allocator);
-                        addHeaders(vlesstransport, x, allocator);
-                        proxy.AddMember("transport", vlesstransport, allocator);
-                        break;
-                    case "h2"_hash:
-                        vlesstransport.AddMember("type", rapidjson::StringRef("httpupgrade"), allocator);
-                        vlesstransport.AddMember("host", rapidjson::StringRef(x.Host.c_str()), allocator);
-                        vlesstransport.AddMember("path", rapidjson::StringRef(x.Path.c_str()), allocator);
-                        proxy.AddMember("transport", vlesstransport, allocator);
-                        break;
-                    case "grpc"_hash:
-                        vlesstransport.AddMember("type", rapidjson::StringRef("grpc"), allocator);
-                        vlesstransport.AddMember("service_name", rapidjson::StringRef(x.GrpcServiceName.c_str()), allocator);
-                        proxy.AddMember("transport", vlesstransport, allocator);
-                        break;
-                    default:
-                        continue;
-                }
+
+                auto vlesstransport = buildSingBoxTransport(x, allocator);
+                if (!vlesstransport.ObjectEmpty())
+                    proxy.AddMember("transport", vlesstransport, allocator);
+                addSingBoxMultiplex(proxy, x, allocator);
                 if(x.TLSSecure && !proxy.HasMember("tls"))
                 {
                     rapidjson::Value tls(rapidjson::kObjectType);
@@ -6699,7 +6852,7 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
             default:
                 continue;
         }
-        if (x.TLSSecure && !proxy.HasMember("tls"))
+        if (!is_endpoint && x.TLSSecure && !proxy.HasMember("tls"))
         {
             rapidjson::Value tls(rapidjson::kObjectType);
             tls.AddMember("enabled", true, allocator);
@@ -6735,7 +6888,8 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
         }
         if (!udp.is_undef() && !udp)
         {
-            proxy.AddMember("network", "tcp", allocator);
+            if (!is_endpoint && x.Type != ProxyType::HTTP && x.Type != ProxyType::HTTPS && x.Type != ProxyType::AnyTLS)
+                proxy.AddMember("network", "tcp", allocator);
         }
         if (!tfo.is_undef())
         {
@@ -6743,12 +6897,17 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
         }
         nodelist.push_back(x);
         remarks_list.emplace_back(x.Remark);
-        outbounds.PushBack(proxy, allocator);
+        if (is_endpoint)
+            endpoints.PushBack(proxy, allocator);
+        else
+            outbounds.PushBack(proxy, allocator);
     }
 
     if (ext.nodelist)
     {
         json | AddMemberOrReplace("outbounds", outbounds, allocator);
+        if (!endpoints.Empty())
+            json | AddMemberOrReplace("endpoints", endpoints, allocator);
         return;
     }
 
@@ -6816,6 +6975,7 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
     }
 
     json | AddMemberOrReplace("outbounds", outbounds, allocator);
+    json | AddMemberOrReplace("endpoints", endpoints, allocator);
 }
 
 std::string proxyToSingBox(std::vector<Proxy> &nodes, const std::string &base_conf, std::vector<RulesetContent> &ruleset_content_array, const ProxyGroupConfigs &extra_proxy_group, extra_settings &ext)

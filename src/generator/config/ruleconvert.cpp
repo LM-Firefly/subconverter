@@ -530,7 +530,47 @@ void rulesetToSurge(INIReader &base_rule, std::vector<RulesetContent> &ruleset_c
     }
 }
 
-static rapidjson::Value transformRuleToSingBox(std::vector<std::string_view> &args, const std::string& rule, const std::string &group, rapidjson::MemoryPoolAllocator<>& allocator)
+static void ensureSingBoxRemoteRuleSet(rapidjson::Document &base_rule, const std::string &tag, const std::string &url, rapidjson::MemoryPoolAllocator<>& allocator)
+{
+    if (!base_rule.HasMember("route") || !base_rule["route"].IsObject())
+    {
+        if (base_rule.HasMember("route"))
+            base_rule.RemoveMember("route");
+        base_rule.AddMember("route", rapidjson::Value(rapidjson::kObjectType), allocator);
+    }
+    auto &route = base_rule["route"];
+    if (!route.HasMember("rule_set") || !route["rule_set"].IsArray())
+    {
+        if (route.HasMember("rule_set"))
+            route.RemoveMember("rule_set");
+        route.AddMember("rule_set", rapidjson::Value(rapidjson::kArrayType), allocator);
+    }
+    for (const auto &item : route["rule_set"].GetArray())
+    {
+        if (item.IsObject() && item.HasMember("tag") && item["tag"].IsString() && tag == item["tag"].GetString())
+            return;
+    }
+    rapidjson::Value rule_set(rapidjson::kObjectType);
+    rule_set.AddMember("tag", rapidjson::Value(tag.c_str(), tag.size(), allocator), allocator);
+    rule_set.AddMember("type", "remote", allocator);
+    rule_set.AddMember("format", "binary", allocator);
+    rule_set.AddMember("url", rapidjson::Value(url.c_str(), url.size(), allocator), allocator);
+    route["rule_set"].PushBack(rule_set, allocator);
+}
+
+static void ensureSingBoxGeoipRuleSet(rapidjson::Document &base_rule, const std::string &tag, const std::string &code, rapidjson::MemoryPoolAllocator<>& allocator)
+{
+    std::string url = "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-" + code + ".srs";
+    ensureSingBoxRemoteRuleSet(base_rule, tag, url, allocator);
+}
+
+static void ensureSingBoxGeositeRuleSet(rapidjson::Document &base_rule, const std::string &tag, const std::string &code, rapidjson::MemoryPoolAllocator<>& allocator)
+{
+    std::string url = "https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-" + code + ".srs";
+    ensureSingBoxRemoteRuleSet(base_rule, tag, url, allocator);
+}
+
+static rapidjson::Value transformRuleToSingBox(std::vector<std::string_view> &args, const std::string& rule, const std::string &group, rapidjson::Document &base_rule, rapidjson::MemoryPoolAllocator<>& allocator)
 {
     args.clear();
     split(args, rule, ',');
@@ -548,6 +588,34 @@ static rapidjson::Value transformRuleToSingBox(std::vector<std::string_view> &ar
     {
         rule_obj.AddMember("outbound", rapidjson::Value(value.data(), value.size(), allocator), allocator);
     }
+    else if (value == "private" && (type == "geoip" || type == "source_geoip"))
+    {
+        if (type == "geoip")
+            rule_obj.AddMember("ip_is_private", true, allocator);
+        else
+            rule_obj.AddMember("source_ip_is_private", true, allocator);
+        rule_obj.AddMember("outbound", rapidjson::Value(group.c_str(), allocator), allocator);
+    }
+    else if (type == "geoip" || type == "source_geoip")
+    {
+        std::string tag = "geoip-" + value;
+        ensureSingBoxGeoipRuleSet(base_rule, tag, value, allocator);
+        rule_obj.AddMember("rule_set", rapidjson::Value(tag.c_str(), tag.size(), allocator), allocator);
+        if (type == "source_geoip")
+            rule_obj.AddMember("rule_set_ip_cidr_match_source", true, allocator);
+        rule_obj.AddMember("outbound", rapidjson::Value(group.c_str(), allocator), allocator);
+    }
+    else if (type == "geosite" && value.find('@') == std::string::npos)
+    {
+        std::string tag = "geosite-" + value;
+        ensureSingBoxGeositeRuleSet(base_rule, tag, value, allocator);
+        rule_obj.AddMember("rule_set", rapidjson::Value(tag.c_str(), tag.size(), allocator), allocator);
+        rule_obj.AddMember("outbound", rapidjson::Value(group.c_str(), allocator), allocator);
+    }
+    else if (type == "geosite" || type == "source_geosite")
+    {
+        writeLog(0, "Skipped unsupported rule for sing-box (no source-domain or subset rule-set support): '" + rule + "'", LOG_LEVEL_WARNING);
+    }
     else
     {
         rule_obj.AddMember(rapidjson::Value(type.c_str(), allocator), rapidjson::Value(value.data(), value.size(), allocator), allocator);
@@ -556,7 +624,7 @@ static rapidjson::Value transformRuleToSingBox(std::vector<std::string_view> &ar
     return rule_obj;
 }
 
-static void appendSingBoxRule(std::vector<std::string_view> &args, rapidjson::Value &rules, const std::string& rule, rapidjson::MemoryPoolAllocator<>& allocator)
+static void appendSingBoxRule(std::vector<std::string_view> &args, rapidjson::Value &rules, const std::string& rule, rapidjson::Document &base_rule, rapidjson::MemoryPoolAllocator<>& allocator)
 {
     using namespace rapidjson_ext;
     args.clear();
@@ -573,6 +641,19 @@ static void appendSingBoxRule(std::vector<std::string_view> &args, rapidjson::Va
     auto value = toLower(std::string(args[1]));
     realType = replaceAllDistinct(realType, "-", "_");
     realType = replaceAllDistinct(realType, "ip_cidr6", "ip_cidr");
+
+    if (realType == "geosite")
+    {
+        if (value.find('@') != std::string::npos)
+        {
+            writeLog(0, "Skipped unsupported rule for sing-box (no source-domain or subset rule-set support): '" + rule + "'", LOG_LEVEL_WARNING);
+            return;
+        }
+        std::string tag = "geosite-" + value;
+        ensureSingBoxGeositeRuleSet(base_rule, tag, value, allocator);
+        rules | AppendToArray("rule_set", rapidjson::Value(tag.c_str(), tag.size(), allocator), allocator);
+        return;
+    }
 
     rules | AppendToArray(realType.c_str(), rapidjson::Value(value.c_str(), value.size(), allocator), allocator);
 }
@@ -592,7 +673,7 @@ void rulesetToSingBox(rapidjson::Document &base_rule, std::vector<RulesetContent
             rules.Swap(base_rule["route"]["rules"]);
     }
 
-    auto dns_object = buildObject(allocator, "protocol", "dns", "outbound", "dns-out");
+    auto dns_object = buildObject(allocator, "protocol", "dns", "action", "hijack-dns");
     rules.PushBack(dns_object, allocator);
 
     if (global.singBoxAddClashModes)
@@ -623,8 +704,12 @@ void rulesetToSingBox(rapidjson::Document &base_rule, std::vector<RulesetContent
                 final = rule_group;
                 continue;
             }
-            rules.PushBack(transformRuleToSingBox(temp, strLine, rule_group, allocator), allocator);
-            total_rules++;
+            auto rule_obj = transformRuleToSingBox(temp, strLine, rule_group, base_rule, allocator);
+            if (!rule_obj.ObjectEmpty())
+            {
+                rules.PushBack(rule_obj, allocator);
+                total_rules++;
+            }
             continue;
         }
         retrieved_rules = convertRuleset(retrieved_rules, x.rule_type);
@@ -649,7 +734,7 @@ void rulesetToSingBox(rapidjson::Document &base_rule, std::vector<RulesetContent
                 strLine.erase(strLine.find("//"));
                 strLine = trimWhitespace(strLine);
             }
-            appendSingBoxRule(temp, rule, strLine, allocator);
+            appendSingBoxRule(temp, rule, strLine, base_rule, allocator);
         }
         if (rule.ObjectEmpty()) continue;
         rule.AddMember("outbound", rapidjson::Value(rule_group.c_str(), allocator), allocator);

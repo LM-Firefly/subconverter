@@ -1073,6 +1073,9 @@ std::string surgeConfToClash(RESPONSE_CALLBACK_ARGS)
     string_array links;
     links.emplace_back(url);
     YAML::Node singlegroup;
+    // Groups parsed from the Surge config. They are appended after proxyToClash(),
+    // which regenerates the "proxy-groups" section and would otherwise drop them.
+    std::vector<YAML::Node> dynamic_groups;
     for(auto &x : section)
     {
         singlegroup.reset();
@@ -1095,9 +1098,15 @@ std::string surgeConfToClash(RESPONSE_CALLBACK_ARGS)
             else if(startsWith(dummy_str_array[i], "policy-path"))
                 links.emplace_back(trim(dummy_str_array[i].substr(dummy_str_array[i].find('=') + 1)));
             else
-                singlegroup["proxies"].push_back(trim(dummy_str_array[i]));
+            {
+                std::string group_icon_url;
+                if(group_icon::parseToken(dummy_str_array[i], group_icon_url))
+                    singlegroup["icon"] = group_icon_url;
+                else
+                    singlegroup["proxies"].push_back(trim(dummy_str_array[i]));
+            }
         }
-        clash[proxygroup_name].push_back(singlegroup);
+        dynamic_groups.emplace_back(singlegroup);
     }
 
     proxy = parseProxy(global.proxySubscription);
@@ -1148,6 +1157,9 @@ std::string surgeConfToClash(RESPONSE_CALLBACK_ARGS)
 
     ProxyGroupConfigs dummy_groups;
     proxyToClash(nodes, clash, dummy_groups, false, ext);
+
+    for(auto &group : dynamic_groups)
+        clash[proxygroup_name].push_back(group);
 
     section.clear();
     ini.get_items("Proxy", section);

@@ -184,6 +184,12 @@ void readGroup(YAML::Node node, string_array &dest, bool scope_limit = true)
         std::string url = "http://www.gstatic.com/generate_204", interval = "300", tolerance, timeout;
         object["name"] >>= name;
         object["type"] >>= type;
+        std::string icon;
+        object["icon"] >>= icon;
+        if(icon.empty())
+            object["icon-url"] >>= icon;
+        if(icon.empty())
+            object["img-url"] >>= icon;
         tempArray.emplace_back(name);
         tempArray.emplace_back(type);
         object["url"] >>= url;
@@ -208,6 +214,8 @@ void readGroup(YAML::Node node, string_array &dest, bool scope_limit = true)
             tempArray.emplace_back(url);
             tempArray.emplace_back(interval + "," + timeout + "," + tolerance);
         }
+        if(!icon.empty())
+            tempArray.emplace_back("icon-url=" + icon);
 
         std::string strLine = join(tempArray, "`");
         dest.emplace_back(std::move(strLine));
@@ -1212,13 +1220,17 @@ int loadExternalConfig(std::string &path, ExternalConfig &ext)
         YAML::Node yaml = YAML::Load(base_content);
         if(yaml.size() && yaml["custom"].IsDefined())
             return loadExternalYAML(yaml, ext);
-        toml::value conf = parseToml(base_content, path);
-        if(!conf.is_empty() && toml::find_or<int>(conf, "version", 0))
-            return loadExternalTOML(conf, ext);
     }
     catch (YAML::Exception &e)
     {
         //ignore
+    }
+    try
+    {
+        // Attempted separately from YAML: yaml-cpp usually throws on TOML content, and sharing one try block used to skip this branch entirely for such files.
+        toml::value conf = parseToml(base_content, path);
+        if(!conf.is_empty() && toml::find_or<int>(conf, "version", 0))
+            return loadExternalTOML(conf, ext);
     }
     catch (toml::exception &e)
     {
