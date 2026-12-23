@@ -579,7 +579,11 @@ namespace qjs
             JS_DefinePropertyValueStr(ctx, obj, "AEAD", JS_NewString(ctx, n.AEAD), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "PaddingMin", JS_NewInt32(ctx, n.PaddingMin), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "PaddingMax", JS_NewInt32(ctx, n.PaddingMax), JS_PROP_C_W_E);
+            JS_DefinePropertyValueStr(ctx, obj, "PaddingRate", js_traits<double>::wrap(ctx, n.PaddingRate), JS_PROP_C_W_E);
             JS_DefinePropertyValueStr(ctx, obj, "TableType", JS_NewString(ctx, n.TableType), JS_PROP_C_W_E);
+            JS_DefinePropertyValueStr(ctx, obj, "ServerKey", JS_NewString(ctx, n.ServerKey), JS_PROP_C_W_E);
+            JS_DefinePropertyValueStr(ctx, obj, "UDPMode", JS_NewString(ctx, n.UDPMode), JS_PROP_C_W_E);
+            JS_DefinePropertyValueStr(ctx, obj, "Conns", JS_NewInt32(ctx, n.Conns), JS_PROP_C_W_E);
 
             // TrustTunnel-specific
             JS_DefinePropertyValueStr(ctx, obj, "HealthCheck", js_traits<tribool>::wrap(ctx, n.HealthCheck), JS_PROP_C_W_E);
@@ -1100,7 +1104,11 @@ namespace qjs
             node.AEAD = unwrap_free<std::string>(ctx, v, "AEAD");
             node.PaddingMin = unwrap_free<int32_t>(ctx, v, "PaddingMin");
             node.PaddingMax = unwrap_free<int32_t>(ctx, v, "PaddingMax");
+            node.PaddingRate = unwrap_free<double>(ctx, v, "PaddingRate");
             node.TableType = unwrap_free<std::string>(ctx, v, "TableType");
+            node.ServerKey = unwrap_free<std::string>(ctx, v, "ServerKey");
+            node.UDPMode = unwrap_free<std::string>(ctx, v, "UDPMode");
+            node.Conns = unwrap_free<int32_t>(ctx, v, "Conns");
 
             // TrustTunnel-specific
             node.HealthCheck = unwrap_free<tribool>(ctx, v, "HealthCheck");
