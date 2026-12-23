@@ -416,7 +416,7 @@ void nodeRename(Proxy &node, const RegexMatchConfigs &rename_array, extra_settin
             }, global.scriptCleanContext);
             continue;
         }
-        if(applyMatcher(x.Match, real_rule, node) && real_rule.size())
+        if(applyMatcher(x.Match, real_rule, node) && real_rule.size() && regFind(remark, real_rule))
             remark = regReplace(remark, real_rule, x.Replace);
     }
     if(remark.empty())
@@ -443,11 +443,12 @@ std::string removeEmoji(const std::string &orig_remark)
 std::string addEmoji(const Proxy &node, const RegexMatchConfigs &emoji_array, extra_settings &ext, const std::string &original_remark)
 {
     std::string real_rule, ret;
+    Proxy origNode = node;
+    origNode.Remark = original_remark;
+    const bool same_remark = node.Remark == original_remark;
 
     for(const RegexMatchConfig &x : emoji_array)
     {
-        Proxy origNode = node;
-        origNode.Remark = original_remark;
         if(!x.Script.empty() && ext.authorized)
         {
             std::string result;
@@ -485,16 +486,13 @@ std::string addEmoji(const Proxy &node, const RegexMatchConfigs &emoji_array, ex
         }
         if(x.Replace.empty())
             continue;
-        if(applyMatcher(x.Match, real_rule, origNode) && real_rule.size() && regFind(original_remark, real_rule))
-        {
-            std::string trimmed = trim(node.Remark);
-            if(trimmed != removeEmoji(trimmed))
-                return node.Remark;
-            if(startsWith(trimmed, x.Replace) || startsWith(trimmed, x.Replace + " "))
-                return node.Remark;
-            return x.Replace + " " + node.Remark;
-        }
-        if(applyMatcher(x.Match, real_rule, node) && real_rule.size() && regFind(node.Remark, real_rule))
+        // applyMatcher never looks at Remark, so the original check against origNode would return the same result as this one for the same rule.
+        if(!applyMatcher(x.Match, real_rule, node) || real_rule.empty())
+            continue;
+        bool matched = regFind(original_remark, real_rule);
+        if(!matched && !same_remark)
+            matched = regFind(node.Remark, real_rule);
+        if(matched)
         {
             std::string trimmed = trim(node.Remark);
             if(trimmed != removeEmoji(trimmed))
@@ -519,14 +517,12 @@ void preprocessNodes(std::vector<Proxy> &nodes, extra_settings &ext)
 
         if(ext.add_emoji)
         {
-            Proxy tmp = x;
-            tmp.Remark = x.Remark;
-            std::string added = addEmoji(tmp, ext.emoji_array, ext, original_remark);
-            if(added != tmp.Remark)
+            std::string added = addEmoji(x, ext.emoji_array, ext, original_remark);
+            if(added != x.Remark)
             {
-                if(added.size() >= tmp.Remark.size() && added.compare(added.size() - tmp.Remark.size(), tmp.Remark.size(), tmp.Remark) == 0)
+                if(added.size() >= x.Remark.size() && added.compare(added.size() - x.Remark.size(), x.Remark.size(), x.Remark) == 0)
                 {
-                    std::string prefix = added.substr(0, added.size() - tmp.Remark.size());
+                    std::string prefix = added.substr(0, added.size() - x.Remark.size());
                     x.Remark = prefix + x.Remark;
                 }
                 else
