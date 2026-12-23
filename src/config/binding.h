@@ -87,6 +87,12 @@ namespace toml
                 throw serialization_error(format_error("Proxy Group must contains at least one of proxy match rule or provider!", v.location(), "here"), v.location());
             if(v.contains("disable-udp"))
                 conf.DisableUdp = find_or(v, "disable-udp", conf.DisableUdp.get());
+            conf.Icon = find_or<String>(v, "icon", "");
+            if(conf.Icon.empty())
+                conf.Icon = find_or<String>(v, "icon-url", "");
+            if(conf.Icon.empty())
+                conf.Icon = find_or<String>(v, "img-url", "");
+            conf.Icon = group_icon::normalize(conf.Icon);
             return conf;
         }
     };
@@ -209,6 +215,23 @@ namespace INIBinding
                 if(vArray.size() < 3)
                     continue;
 
+                // Extract an optional icon parameter (icon=, icon-url=, img-url= or !!ICON=)
+                // so that it is not mistaken for a proxy rule or health check parameter.
+                String icon;
+                for(auto iter = vArray.begin() + 2; iter != vArray.end();)
+                {
+                    String value;
+                    if(group_icon::parseToken(*iter, value))
+                    {
+                        icon = std::move(value);
+                        iter = vArray.erase(iter);
+                    }
+                    else
+                        ++iter;
+                }
+                if(vArray.size() < 3)
+                    continue;
+
                 conf.Name = vArray[0];
                 String type = vArray[1];
 
@@ -280,6 +303,7 @@ namespace INIBinding
                     else
                         conf.Proxies.emplace_back(std::move(vArray[i]));
                 }
+                conf.Icon = std::move(icon);
                 confs.emplace_back(std::move(conf));
             }
             return confs;
