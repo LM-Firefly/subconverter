@@ -90,6 +90,42 @@ Game
 
   - ## 库洛国际服
 
+- # [MiHoYo](https://github.com/LM-Firefly/Rules/blob/master/Game/MiHoYo.list)
+
+  - ## 米哈游
+
+  - ## 崩坏2
+
+  - ## 崩坏3
+
+  - ## 星穹铁道
+
+  - ## 未定事件簿
+
+  - ## 原神
+
+  - ## 绝区零
+
+  - ## MiHoYo-ads
+
+  - ## HoYoverse
+
+  - ## 原神-OverSea
+
+  - ## 崩壞3
+
+  - ## 星穹鐵道
+
+  - ## 短網址
+
+  - ## HoYoLab
+
+  - ## n0va
+
+  - ## 絕區零(Zenless Zone Zero)
+
+  - ## MiHoYo-ads-OverSea
+
 - # [Nintendo](https://github.com/LM-Firefly/Rules/blob/master/Game/Nintendo.list)
 
   - ## Animal Croosing 动物森友会
