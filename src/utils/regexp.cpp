@@ -1,5 +1,8 @@
 #include <string>
 #include <cstdarg>
+#include <cstdint>
+#include <optional>
+#include <unordered_map>
 
 /*
 #ifdef USE_STD_REGEX
@@ -131,38 +134,70 @@ int regGetMatch(const std::string &src, const std::string &match, size_t group_c
 
 #else
 */
+namespace
+{
+/// Compiled patterns are immutable after compile() and matching keeps its state in a per-call RegexMatch,
+/// so a per-thread cache avoids recompiling the same patterns for every node/rule pair.
+constexpr size_t REGEX_CACHE_LIMIT = 2048;
+thread_local std::unordered_map<std::string, std::optional<jp::Regex>> regex_cache;
+
+jp::Regex *getCompiledRegex(const std::string &pattern, const std::string &modifier, uint32_t options)
+{
+    std::string key;
+    key.reserve(pattern.size() + modifier.size() + 12);
+    key.append(std::to_string(options));
+    key.push_back('|');
+    key.append(modifier);
+    key.push_back('|');
+    key.append(pattern);
+
+    auto iter = regex_cache.find(key);
+    if(iter != regex_cache.end())
+        return iter->second.has_value() ? &*iter->second : nullptr;
+
+    if(regex_cache.size() >= REGEX_CACHE_LIMIT)
+        regex_cache.clear();
+
+    jp::Regex reg;
+    // "S" asks jpcre2 to JIT-compile the pattern; pcre2_match transparently falls back to the interpreter when JIT is unavailable for a pattern.
+    reg.setPattern(pattern).addModifier(modifier + "S").addPcre2Option(options).compile();
+    if(!reg)
+    {
+        regex_cache.emplace(std::move(key), std::nullopt);
+        return nullptr;
+    }
+    auto &slot = regex_cache.emplace(std::move(key), std::optional<jp::Regex>(std::move(reg))).first->second;
+    return &*slot;
+}
+}
+
 bool regMatch(const std::string &src, const std::string &match)
 {
-    jp::Regex reg;
-    reg.setPattern(match).addModifier("m").addPcre2Option(PCRE2_ANCHORED|PCRE2_ENDANCHORED|PCRE2_UTF).compile();
+    jp::Regex *reg = getCompiledRegex(match, "m", PCRE2_ANCHORED|PCRE2_ENDANCHORED|PCRE2_UTF);
     if(!reg)
         return false;
-    return reg.match(src, "g");
+    return reg->match(src) > 0;
 }
 
 bool regFind(const std::string &src, const std::string &match)
 {
-    jp::Regex reg;
-    reg.setPattern(match).addModifier("m").addPcre2Option(PCRE2_UTF|PCRE2_ALT_BSUX).compile();
+    jp::Regex *reg = getCompiledRegex(match, "m", PCRE2_UTF|PCRE2_ALT_BSUX);
     if(!reg)
         return false;
-    return reg.match(src, "g");
+    return reg->match(src) > 0;
 }
 
 std::string regReplace(const std::string &src, const std::string &match, const std::string &rep, bool global, bool multiline)
 {
-    jp::Regex reg;
-    reg.setPattern(match).addModifier(multiline ? "m" : "").addPcre2Option(PCRE2_UTF|PCRE2_MULTILINE|PCRE2_ALT_BSUX).compile();
+    jp::Regex *reg = getCompiledRegex(match, multiline ? "m" : "", PCRE2_UTF|PCRE2_MULTILINE|PCRE2_ALT_BSUX);
     if(!reg)
         return src;
-    return reg.replace(src, rep, global ? "gEx" : "Ex");
+    return reg->replace(src, rep, global ? "gEx" : "Ex");
 }
 
 bool regValid(const std::string &reg)
 {
-    jp::Regex r;
-    r.setPattern(reg).addPcre2Option(PCRE2_UTF|PCRE2_ALT_BSUX).compile();
-    return !!r;
+    return getCompiledRegex(reg, "", PCRE2_UTF|PCRE2_ALT_BSUX) != nullptr;
 }
 
 int regGetMatch(const std::string &src, const std::string &match, size_t group_count, ...)
@@ -189,11 +224,12 @@ int regGetMatch(const std::string &src, const std::string &match, size_t group_c
 
 std::vector<std::string> regGetAllMatch(const std::string &src, const std::string &match, bool group_only)
 {
-    jp::Regex reg;
-    reg.setPattern(match).addModifier("m").addPcre2Option(PCRE2_UTF|PCRE2_ALT_BSUX).compile();
+    jp::Regex *reg = getCompiledRegex(match, "m", PCRE2_UTF|PCRE2_ALT_BSUX);
+    if(!reg)
+        return {};
     jp::VecNum vec_num;
     jp::RegexMatch rm;
-    size_t count = rm.setRegexObject(&reg).setSubject(src).setNumberedSubstringVector(&vec_num).setModifier("gm").match();
+    size_t count = rm.setRegexObject(reg).setSubject(src).setNumberedSubstringVector(&vec_num).setModifier("gm").match();
     std::vector<std::string> result;
     if(!count)
         return result;
