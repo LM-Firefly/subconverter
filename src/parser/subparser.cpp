@@ -656,14 +656,18 @@ void shadowQuicConstruct(Proxy &node, const std::string &group, const std::strin
     node.DisableMtuDiscovery = disable_mtu_discovery;
 }
 
-void sudokuConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &key, const std::string &aead, const std::string &padding_min, const std::string &padding_max, const std::string &ascii, const std::string &http_mask, const std::string &http_mask_mode, const std::string &http_mask_tls, const std::string &http_mask_host, const std::string &http_mask_multiplex, const std::string &enable_pure_downlink, const std::string &disable_http_mask, const std::string &path_root, const std::string &handshake_timeout, const std::string &custom_table, const std::vector<std::string> &custom_tables, const std::string &underlying_proxy)
+void sudokuConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &key, const std::string &aead, const std::string &padding_min, const std::string &padding_max, double padding_rate, const std::string &ascii, const std::string &http_mask, const std::string &http_mask_mode, const std::string &http_mask_tls, const std::string &http_mask_host, const std::string &http_mask_multiplex, const std::string &enable_pure_downlink, const std::string &disable_http_mask, const std::string &path_root, const std::string &handshake_timeout, const std::string &custom_table, const std::vector<std::string> &custom_tables, const std::string &server_key, const std::string &udp_mode, int conns, const std::string &underlying_proxy)
 {
     commonConstruct(node, ProxyType::Sudoku, group, remarks, server, port, tribool(), tribool(), tribool(), tribool(), underlying_proxy);
     node.Key = key;
     node.AEAD = aead;
     node.PaddingMin = to_int(padding_min);
     node.PaddingMax = to_int(padding_max);
+    node.PaddingRate = padding_rate;
     node.TableType = ascii;
+    node.ServerKey = server_key;
+    node.UDPMode = udp_mode;
+    node.Conns = conns;
     if(!http_mask.empty())
         node.HTTPMask = tribool(http_mask);
     if(!http_mask_mode.empty())
@@ -812,6 +816,23 @@ void mieruConstruct(Proxy &node, const std::string &group, const std::string &re
     node.Username = username;
     node.Multiplexing = multiplexing.empty() ? "MULTIPLEXING_LOW" : trim(multiplexing);
     node.TrafficPattern = traffic_pattern;
+}
+
+void naiveConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &username, const std::string &password, const std::string &sni, const std::string &protocol, int insecure_concurrency, const std::string &extra_headers, uint32_t idle_timeout, uint32_t tunnel_timeout, tribool udp, tribool tfo, tribool scv, const std::string &underlying_proxy)
+{
+    commonConstruct(node, ProxyType::Naive, group, remarks, server, port, udp, tfo, scv, tribool(), underlying_proxy);
+    node.Username = username;
+    node.Password = password;
+    node.SNI = sni;
+    // mihomo defaults the transport to HTTPS and also accepts plain HTTP/1.1 and QUIC.
+    node.NaiveProtocol = toLower(trim(protocol));
+    if(node.NaiveProtocol != "http" && node.NaiveProtocol != "quic")
+        node.NaiveProtocol = "https";
+    node.TLSSecure = node.NaiveProtocol != "http";
+    node.NaiveInsecureConcurrency = insecure_concurrency;
+    node.NaiveExtraHeaders = extra_headers;
+    node.NaiveIdleTimeout = idle_timeout;
+    node.NaiveTunnelTimeout = tunnel_timeout;
 }
 
 void anyTLSConstruct(
@@ -1752,6 +1773,12 @@ void explodeMierus(std::string mierus, Proxy &node)
     }
 }
 
+void explodeNaive(std::string naive, Proxy &node)
+{
+    if(startsWith(naive, "naive+https://") || startsWith(naive, "naive+http://") || startsWith(naive, "naive+quic://"))
+        explodeStdNaive(naive, node);
+}
+
 void explodeQuan(const std::string &quan, Proxy &node)
 {
     std::string strTemp, itemName, itemVal;
@@ -1953,6 +1980,9 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
     std::string protocol, protoparam, obfs, obfsparam; //ssr
     std::string key, aead, padding_min, padding_max, ascii, http_mask, http_mask_mode, http_mask_tls, http_mask_host, http_mask_multiplex, enable_pure_downlink, disable_http_mask, path_root, handshake_timeout, custom_table; // sudoku
     std::vector<std::string> custom_tables; // sudoku
+    std::string server_key, udp_mode; // sudoku v2
+    double padding_rate = -1; // sudoku padding-rate, [0, 1]
+    int conns = 0; // sudoku v2
     std::string fp, flow, mode, clientFingerprint; //trojan
     std::string user, ip_version; //socks
     std::string ip, ipv6, private_key, public_key, mtu, keepalive, wg_allowed_ips; //wireguard/openvpn
@@ -1965,6 +1995,9 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
     std::string realm_alpn;
     std::string token, uuid, heartbeat_interval, disable_sni, reduce_rtt, request_timeout, udp_relay_mode, congestion_controller, max_udp_relay_packet_size, max_open_streams, fast_open, version;   //tuic
     std::string idle_session_check_interval, idle_session_timeout, min_idle_session; // anytls
+    std::string naive_protocol, naive_extra_headers; // naive
+    int naive_insecure_concurrency = 0; // naive
+    uint32_t naive_idle_timeout = 0, naive_tunnel_timeout = 0; // naive
     std::vector<std::string> quic_versions; // shadowquic
     std::string bbr_profile, keep_alive_interval, max_datagram_frame_size; // shadowquic
     tribool zero_rtt, disable_mtu_discovery_flag; // shadowquic
@@ -1984,7 +2017,7 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
     Node singleproxy;
     uint32_t index = nodes.size();
     const std::string section = yamlnode["proxies"].IsDefined() ? "proxies" : "Proxy";
-    #define RESET_VARS() proxytype.clear(); ps.clear(); server.clear(); port.clear(); cipher.clear(); group.clear(); password.clear(); underlying_proxy.clear(); type.clear(); id.clear(); aid.clear(); net.clear(); path.clear(); host.clear(); edge.clear(); tls.clear(); sni.clear(); plugin.clear(); pluginopts.clear(); pluginopts_mode.clear(); pluginopts_host.clear(); pluginopts_mux.clear(); pluginopts_version.clear(); pluginopts_password.clear(); client_fingerprint.clear(); peer_info_map.clear(); snell_obfs_cert.clear(); snell_obfs_key.clear(); snell_obfs_version = 0; snell_obfs_cv = tribool(); protocol.clear(); protoparam.clear(); obfs.clear(); obfsparam.clear(); fp.clear(); flow.clear(); mode.clear(); clientFingerprint.clear(); user.clear(); ip_version.clear(); ip.clear(); ipv6.clear(); private_key.clear(); public_key.clear(); mtu.clear(); keepalive.clear(); wg_allowed_ips.clear(); ports.clear(); obfs_protocol.clear(); up.clear(); up_speed.clear(); down.clear(); down_speed.clear(); auth.clear(); auth_str.clear(); fingerprint.clear(); ca.clear(); ca_str.clear(); recv_window_conn.clear(); recv_window.clear(); disable_mtu_discovery.clear(); hop_interval.clear(); alpn.clear(); obfs_password.clear(); cwnd.clear(); ech_enable.clear(); ech_config.clear(); initial_stream_receive_window.clear(); max_stream_receive_window.clear(); initial_connection_receive_window.clear(); max_connection_receive_window.clear(); udp_mtu.clear(); obfs_min_packet_size.clear(); obfs_max_packet_size.clear(); realm_server_url.clear(); realm_token.clear(); realm_id.clear(); realm_sni.clear(); realm_fingerprint.clear(); realm_certificate.clear(); realm_private_key.clear(); realm_enable = tribool(); realm_skip_cert_verify = tribool(); realm_stun_servers.clear(); realm_alpn_list.clear(); realm_alpn.clear(); token.clear(); uuid.clear(); heartbeat_interval.clear(); disable_sni.clear(); reduce_rtt.clear(); request_timeout.clear(); udp_relay_mode.clear(); congestion_controller.clear(); max_udp_relay_packet_size.clear(); max_open_streams.clear(); fast_open.clear(); version.clear(); idle_session_check_interval.clear(); idle_session_timeout.clear(); min_idle_session.clear(); ovpn_proto.clear(); ovpn_dev.clear(); ovpn_cipher.clear(); ovpn_auth.clear(); ovpn_ca.clear(); ovpn_cert.clear(); ovpn_key.clear(); ovpn_tls_crypt.clear(); ovpn_comp_lzo.clear(); ovpn_ping.clear(); ovpn_ping_restart.clear(); ovpn_tls_auth.clear(); ovpn_key_direction.clear(); ovpn_handshake_timeout.clear(); multiplexing.clear(); transfer_protocol.clear(); short_id.clear(); packet_encoding.clear(); spider_x.clear(); dns_server.clear(); wg_reserved.clear(); wg_peers.clear(); udp = tribool(); tfo = tribool(); scv = tribool(); udp_over_tcp = tribool(); reuse = tribool(); mptcp = tribool(); v2ray_http_upgrade = tribool(); v2ray_http_upgrade_fast_open = tribool(); vless_udp = tribool(); flow_show = tribool(); remote_dns_resolve = tribool(); health_check = tribool(); quic = tribool(); encryption.clear(); alpnList.clear(); enable_pure_downlink.clear(); disable_http_mask.clear(); path_root.clear(); handshake_timeout.clear(); http_mask_mode.clear(); http_mask_tls.clear(); http_mask_host.clear(); http_mask_multiplex.clear(); custom_table.clear(); custom_tables.clear(); quic_versions.clear(); bbr_profile.clear(); keep_alive_interval.clear(); max_datagram_frame_size.clear(); zero_rtt = tribool(); disable_mtu_discovery_flag = tribool();
+    #define RESET_VARS() proxytype.clear(); ps.clear(); server.clear(); port.clear(); cipher.clear(); group.clear(); password.clear(); underlying_proxy.clear(); type.clear(); id.clear(); aid.clear(); net.clear(); path.clear(); host.clear(); edge.clear(); tls.clear(); sni.clear(); plugin.clear(); pluginopts.clear(); pluginopts_mode.clear(); pluginopts_host.clear(); pluginopts_mux.clear(); pluginopts_version.clear(); pluginopts_password.clear(); client_fingerprint.clear(); peer_info_map.clear(); snell_obfs_cert.clear(); snell_obfs_key.clear(); snell_obfs_version = 0; snell_obfs_cv = tribool(); protocol.clear(); protoparam.clear(); obfs.clear(); obfsparam.clear(); fp.clear(); flow.clear(); mode.clear(); clientFingerprint.clear(); user.clear(); ip_version.clear(); ip.clear(); ipv6.clear(); private_key.clear(); public_key.clear(); mtu.clear(); keepalive.clear(); wg_allowed_ips.clear(); ports.clear(); obfs_protocol.clear(); up.clear(); up_speed.clear(); down.clear(); down_speed.clear(); auth.clear(); auth_str.clear(); fingerprint.clear(); ca.clear(); ca_str.clear(); recv_window_conn.clear(); recv_window.clear(); disable_mtu_discovery.clear(); hop_interval.clear(); alpn.clear(); obfs_password.clear(); cwnd.clear(); ech_enable.clear(); ech_config.clear(); initial_stream_receive_window.clear(); max_stream_receive_window.clear(); initial_connection_receive_window.clear(); max_connection_receive_window.clear(); udp_mtu.clear(); obfs_min_packet_size.clear(); obfs_max_packet_size.clear(); realm_server_url.clear(); realm_token.clear(); realm_id.clear(); realm_sni.clear(); realm_fingerprint.clear(); realm_certificate.clear(); realm_private_key.clear(); realm_enable = tribool(); realm_skip_cert_verify = tribool(); realm_stun_servers.clear(); realm_alpn_list.clear(); realm_alpn.clear(); token.clear(); uuid.clear(); heartbeat_interval.clear(); disable_sni.clear(); reduce_rtt.clear(); request_timeout.clear(); udp_relay_mode.clear(); congestion_controller.clear(); max_udp_relay_packet_size.clear(); max_open_streams.clear(); fast_open.clear(); version.clear(); idle_session_check_interval.clear(); idle_session_timeout.clear(); min_idle_session.clear(); ovpn_proto.clear(); ovpn_dev.clear(); ovpn_cipher.clear(); ovpn_auth.clear(); ovpn_ca.clear(); ovpn_cert.clear(); ovpn_key.clear(); ovpn_tls_crypt.clear(); ovpn_comp_lzo.clear(); ovpn_ping.clear(); ovpn_ping_restart.clear(); ovpn_tls_auth.clear(); ovpn_key_direction.clear(); ovpn_handshake_timeout.clear(); multiplexing.clear(); transfer_protocol.clear(); short_id.clear(); packet_encoding.clear(); spider_x.clear(); dns_server.clear(); wg_reserved.clear(); wg_peers.clear(); udp = tribool(); tfo = tribool(); scv = tribool(); udp_over_tcp = tribool(); reuse = tribool(); mptcp = tribool(); v2ray_http_upgrade = tribool(); v2ray_http_upgrade_fast_open = tribool(); vless_udp = tribool(); flow_show = tribool(); remote_dns_resolve = tribool(); health_check = tribool(); quic = tribool(); encryption.clear(); alpnList.clear(); enable_pure_downlink.clear(); disable_http_mask.clear(); path_root.clear(); handshake_timeout.clear(); http_mask_mode.clear(); http_mask_tls.clear(); http_mask_host.clear(); http_mask_multiplex.clear(); custom_table.clear(); custom_tables.clear(); server_key.clear(); udp_mode.clear(); padding_rate = -1; conns = 0; quic_versions.clear(); bbr_profile.clear(); keep_alive_interval.clear(); max_datagram_frame_size.clear(); zero_rtt = tribool(); disable_mtu_discovery_flag = tribool(); naive_protocol.clear(); naive_extra_headers.clear(); naive_insecure_concurrency = 0; naive_idle_timeout = 0; naive_tunnel_timeout = 0;
     for(uint32_t i = 0; i < yamlnode[section].size(); i++)
     {
         Proxy node;
@@ -4076,6 +4109,83 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
 
             anyTLSConstruct(node, ANYTLS_DEFAULT_GROUP, ps, server, port, password, sni, alpnList, fingerprint, idle_session_check_interval, idle_session_timeout, min_idle_session, tfo, scv, tribool(), underlying_proxy, multiplexing, ip_version, reuse, udp);
             break;
+        case "naive"_hash:
+            group = NAIVE_DEFAULT_GROUP;
+            singleproxy["username"] >>= user;
+            singleproxy["password"] >>= password;
+            singleproxy["sni"] >>= sni;
+            singleproxy["protocol"] >>= naive_protocol;
+            if(singleproxy["extra-headers"].IsDefined())
+            {
+                if(singleproxy["extra-headers"].IsMap())
+                {
+                    // mihomo expects "Header: value\r\n...", but a YAML map is also accepted here.
+                    for(const auto &header : singleproxy["extra-headers"])
+                    {
+                        std::string key = safe_as<std::string>(header.first);
+                        if(key.empty())
+                            continue;
+                        std::string value;
+                        if(header.second.IsSequence())
+                            for(const auto &item : header.second)
+                                value += (value.empty() ? "" : ", ") + safe_as<std::string>(item);
+                        else
+                            value = safe_as<std::string>(header.second);
+                        if(!naive_extra_headers.empty())
+                            naive_extra_headers += "\r\n";
+                        naive_extra_headers += key + ": " + value;
+                    }
+                }
+                else
+                    singleproxy["extra-headers"] >>= naive_extra_headers;
+            }
+            if(singleproxy["insecure-concurrency"].IsDefined())
+                naive_insecure_concurrency = safe_as<int>(singleproxy["insecure-concurrency"]);
+            if(singleproxy["idle-timeout"].IsDefined())
+                naive_idle_timeout = safe_as<uint32_t>(singleproxy["idle-timeout"]);
+            if(singleproxy["tunnel-timeout"].IsDefined())
+                naive_tunnel_timeout = safe_as<uint32_t>(singleproxy["tunnel-timeout"]);
+            if(singleproxy["ca"].IsDefined())
+                singleproxy["ca"] >>= ca;
+            else if(singleproxy["certificate"].IsDefined())
+                singleproxy["certificate"] >>= ca;
+            if(singleproxy["udp"].IsDefined())
+                udp = safe_as<bool>(singleproxy["udp"]);
+            if(singleproxy["udp-over-tcp"].IsDefined())
+                udp_over_tcp = safe_as<bool>(singleproxy["udp-over-tcp"]);
+            if(singleproxy["udp-over-tcp-version"].IsDefined())
+                udp_over_tcp_version = safe_as<int>(singleproxy["udp-over-tcp-version"]);
+            if(singleproxy["skip-cert-verify"].IsDefined())
+                scv = safe_as<bool>(singleproxy["skip-cert-verify"]);
+            if(singleproxy["ech-opts"].IsDefined())
+            {
+                if(singleproxy["ech-opts"]["enable"].IsDefined())
+                    node.EchEnable = safe_as<bool>(singleproxy["ech-opts"]["enable"]);
+                if(singleproxy["ech-opts"]["config"].IsDefined())
+                    singleproxy["ech-opts"]["config"] >>= node.EchConfig;
+                if(singleproxy["ech-opts"]["query-server-name"].IsDefined())
+                    singleproxy["ech-opts"]["query-server-name"] >>= node.EchQueryServerName;
+            }
+            if(singleproxy["ip-version"].IsDefined())
+                singleproxy["ip-version"] >>= ip_version;
+            if(singleproxy["mptcp"].IsDefined())
+                mptcp = safe_as<bool>(singleproxy["mptcp"]);
+            if(singleproxy["interface-name"].IsDefined())
+                singleproxy["interface-name"] >>= node.InterfaceName;
+            if(singleproxy["routing-mark"].IsDefined())
+                node.RoutingMark = safe_as<int>(singleproxy["routing-mark"]);
+            naiveConstruct(node, group, ps, server, port, user, password, sni, naive_protocol, naive_insecure_concurrency, naive_extra_headers, naive_idle_timeout, naive_tunnel_timeout, udp, tfo, scv, underlying_proxy);
+            if(!ca.empty())
+                node.Ca = ca;
+            if(!udp_over_tcp.is_undef())
+                node.UDPoverTCP = udp_over_tcp;
+            if(udp_over_tcp_version > 0)
+                node.UDPOverTCPVersion = udp_over_tcp_version;
+            if(!ip_version.empty())
+                node.IPVersion = ip_version;
+            if(!mptcp.is_undef())
+                node.MPTCP = mptcp;
+            break;
         case "shadow-quic"_hash:
             group = SHADOWQUIC_DEFAULT_GROUP;
             singleproxy["username"] >>= user;
@@ -4149,7 +4259,13 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
             singleproxy["aead-method"] >>= aead;
             singleproxy["padding-min"] >>= padding_min;
             singleproxy["padding-max"] >>= padding_max;
+            if(singleproxy["padding-rate"].IsDefined())
+                singleproxy["padding-rate"] >>= padding_rate;
             singleproxy["table-type"] >>= ascii;
+            singleproxy["server-key"] >>= server_key;
+            singleproxy["udp-mode"] >>= udp_mode;
+            if(singleproxy["conns"].IsDefined())
+                singleproxy["conns"] >>= conns;
             // Old field names (backward compatibility)
             singleproxy["http-mask"] >>= http_mask;
             singleproxy["http-mask-mode"] >>= http_mask_mode;
@@ -4207,7 +4323,7 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
             if(singleproxy["ip-version"].IsDefined())
                 singleproxy["ip-version"] >>= node.IPVersion;
 
-            sudokuConstruct(node, group, ps, server, port, key, aead, padding_min, padding_max, ascii, http_mask, http_mask_mode, http_mask_tls, http_mask_host, http_mask_multiplex, enable_pure_downlink, disable_http_mask, path_root, handshake_timeout, custom_table, custom_tables, underlying_proxy);
+            sudokuConstruct(node, group, ps, server, port, key, aead, padding_min, padding_max, padding_rate, ascii, http_mask, http_mask_mode, http_mask_tls, http_mask_host, http_mask_multiplex, enable_pure_downlink, disable_http_mask, path_root, handshake_timeout, custom_table, custom_tables, server_key, udp_mode, conns, underlying_proxy);
             break;
         case "trusttunnel"_hash:
             group = TRUSTTUNNEL_DEFAULT_GROUP;
@@ -5309,6 +5425,86 @@ void explodeStdMieru(std::string mieru, Proxy &node)
     mieruConstruct(node, "MieruGroup", remarks, port, password, host, ports, username, multiplexing, protocol, udp, tfo, scv, tls13, "", port_range, handshake_mode, traffic_pattern);
 }
 
+void explodeStdNaive(std::string naive, Proxy &node)
+{
+    // format: naive+(https|http|quic)://[username:password@]host[:port][?insecure-concurrency=<num>&sni=<sni>][#remarks]
+    std::string username, password, host, port, remarks, addition, sni;
+    std::string protocol = "https";
+    if(startsWith(naive, "naive+quic://"))
+        protocol = "quic";
+    else if(startsWith(naive, "naive+http://"))
+        protocol = "http";
+    naive = naive.substr(naive.find("://") + 3);
+    string_size pos;
+    pos = naive.rfind("#");
+    if(pos != naive.npos)
+    {
+        remarks = urlDecode(naive.substr(pos + 1));
+        naive.erase(pos);
+    }
+    pos = naive.rfind("?");
+    if(pos != naive.npos)
+    {
+        addition = naive.substr(pos + 1);
+        naive.erase(pos);
+    }
+    if(!naive.empty() && naive.back() == '/')
+        naive.pop_back();
+    pos = naive.rfind("@");
+    if(pos != naive.npos)
+    {
+        std::string userinfo = naive.substr(0, pos);
+        naive.erase(0, pos + 1);
+        // split before decoding: a ':' inside the credentials is percent-encoded in the link
+        string_size sep = userinfo.find(':');
+        if(sep == userinfo.npos)
+            password = urlDecode(userinfo);
+        else
+        {
+            username = urlDecode(userinfo.substr(0, sep));
+            password = urlDecode(userinfo.substr(sep + 1));
+        }
+    }
+    if(!naive.empty() && naive.front() == '[')
+    {
+        pos = naive.find(']');
+        if(pos == naive.npos)
+            return;
+        host = naive.substr(1, pos - 1);
+        if(naive.compare(pos + 1, 1, ":") == 0)
+            port = naive.substr(pos + 2);
+    }
+    else
+    {
+        pos = naive.rfind(':');
+        if(pos != naive.npos)
+        {
+            // an unbracketed IPv6 authority cannot be told apart from host:port
+            if(naive.find(':') != pos)
+                return;
+            host = naive.substr(0, pos);
+            port = naive.substr(pos + 1);
+        }
+        else
+            host = naive;
+    }
+    if(host.empty() || (host.find(':') != host.npos && !isIPv6(host)))
+        return;
+    if(port.empty())
+        port = "443";
+    if(port.find_first_not_of("0123456789") != port.npos)
+        return;
+    int port_num = to_int(port);
+    if(port_num < 1 || port_num > 65535)
+        return;
+    sni = urlDecode(getUrlArg(addition, "sni"));
+    int insecure_concurrency = to_int(getUrlArg(addition, "insecure-concurrency"));
+    if(remarks.empty())
+        remarks = host;
+
+    naiveConstruct(node, NAIVE_DEFAULT_GROUP, remarks, host, port, username, password, sni, protocol, insecure_concurrency, "", 0, 0, tribool(), tribool(), tribool());
+}
+
 void explodeStdAnyTLS(std::string anytls, Proxy &node)
 {
     std::string add, port, password, sni, alpn, fingerprint, remarks, addition,idle_session_check_interval,idle_session_timeout,min_idle_session;
@@ -5385,6 +5581,8 @@ void explodeStdSudoku(std::string sudoku, Proxy &node)
     std::string http_mask_mode, http_mask_tls, http_mask_host, http_mask_multiplex, enable_pure_downlink, custom_table;
     std::string disable_http_mask, path_root, handshake_timeout;
     std::vector<std::string> custom_tables;
+    std::string server_key, udp_mode, conns;
+    double padding_rate = -1;
     string_size pos;
     // strip schema (allow sudoku:// and sudoku1://)
     pos = sudoku.find("://");
@@ -5432,6 +5630,18 @@ void explodeStdSudoku(std::string sudoku, Proxy &node)
         padding_max = getUrlArg(addition, "padding-max");
         if(padding_max.empty())
             padding_max = getUrlArg(addition, "padding_max");
+        std::string padding_rate_str = getUrlArg(addition, "padding-rate");
+        if(padding_rate_str.empty())
+            padding_rate_str = getUrlArg(addition, "padding_rate");
+        if(!padding_rate_str.empty())
+            padding_rate = to_number<double>(padding_rate_str, -1);
+        server_key = getUrlArg(addition, "server-key");
+        if(server_key.empty())
+            server_key = getUrlArg(addition, "server_key");
+        udp_mode = getUrlArg(addition, "udp-mode");
+        if(udp_mode.empty())
+            udp_mode = getUrlArg(addition, "udp_mode");
+        conns = getUrlArg(addition, "conns");
         ascii = getUrlArg(addition, "table-type");
         if(ascii.empty())
             ascii = getUrlArg(addition, "table_type");
@@ -5474,7 +5684,7 @@ void explodeStdSudoku(std::string sudoku, Proxy &node)
     if(remarks.empty())
         remarks = add + ":" + port;
 
-    sudokuConstruct(node, "SudokuGroup", remarks, add, port, key, aead, padding_min, padding_max, ascii, http_mask, http_mask_mode, http_mask_tls, http_mask_host, http_mask_multiplex, enable_pure_downlink, disable_http_mask, path_root, handshake_timeout, custom_table, custom_tables, "");
+    sudokuConstruct(node, "SudokuGroup", remarks, add, port, key, aead, padding_min, padding_max, padding_rate, ascii, http_mask, http_mask_mode, http_mask_tls, http_mask_host, http_mask_multiplex, enable_pure_downlink, disable_http_mask, path_root, handshake_timeout, custom_table, custom_tables, server_key, udp_mode, to_int(conns), "");
 }
 
 void explodeAnyTLS(std::string anytls, Proxy &node)
@@ -6440,7 +6650,7 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
         std::vector<std::string> configs, vArray, headers, header;
         std::vector<std::string> alpn_list;
         tribool udp, tfo, scv, tls13, reuse, v2ray_http_upgrade;
-        std::string underlying_proxy, clientFingerprint;
+        std::string underlying_proxy, clientFingerprint, traffic_pattern; // traffic_pattern: mieru
         size_t option_start = 3;
         Proxy node;
         /*
@@ -7168,6 +7378,41 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 node.DnsServers = dns_servers;
 
             snellConstruct(node, SNELL_DEFAULT_GROUP, remarks, server, port, password, plugin, host, to_int(version, 0), udp, tfo, scv, underlying_proxy);
+            break;
+        case "mieru"_hash: // loon style mieru proxy
+            // https://nsloon.app/docs/Node/#mieru: mieru,server,port,"username","password",optional params
+            if(configs.size() < 5)
+                continue;
+            server = trim(configs[1]);
+            port = trim(configs[2]);
+            if(port == "0")
+                continue;
+            username = trimQuote(trim(configs[3]));
+            password = trimQuote(trim(configs[4]));
+            for(i = 5; i < configs.size(); i++)
+            {
+                vArray = splitKeyValue(configs[i], "=");
+                if(vArray.size() != 2)
+                    continue;
+                itemName = toLower(trim(vArray[0]));
+                itemVal = trimQuote(trim(vArray[1]));
+                switch(hash_(itemName))
+                {
+                case "udp"_hash:
+                case "udp-relay"_hash:
+                    udp = itemVal;
+                    break;
+                case "traffic-pattern"_hash: // base64, keeps the trailing '=' padding
+                    traffic_pattern = itemVal;
+                    break;
+                case "underlying-proxy"_hash:
+                    underlying_proxy = itemVal;
+                    break;
+                default:
+                    break; // generic keys (block-quic/ip-mode/server-dns/...) land in applyLoonExtraOptions
+                }
+            }
+            mieruConstruct(node, MIERU_DEFAULT_GROUP, remarks, port, password, server, "", username, "", "", udp, tfo, scv, tls13, underlying_proxy, "", "", traffic_pattern);
             break;
         case "wireguard"_hash:
             for (i = 1; i < configs.size(); i++)
@@ -8706,6 +8951,13 @@ int explodeConfContent(const std::string &content, std::vector<Proxy> &nodes)
 {
     ConfType filetype = ConfType::Unknow;
 
+    // sing-box configs may contain keys that collide with other conf formats (e.g. snell's "version" looks like SS conf), check before the sniffing chain
+    if(strFind(content, "\"inbounds\"") && strFind(content, "\"outbounds\"") && strFind(content, "\"route\""))
+    {
+        explodeSub(content, nodes);
+        return !nodes.empty();
+    }
+
     if(strFind(content, "\"version\""))
         filetype = ConfType::SS;
     else if(strFind(content, "\"serverSubscribes\""))
@@ -8851,6 +9103,37 @@ void explodeSingbox(rapidjson::Value &outbounds, std::vector<Proxy> &nodes)
                         disablesni = tlsObj["disable_sni"].GetBool();
                     if(tlsObj.HasMember("certificate") && tlsObj["certificate"].IsString())
                         ca_str = tlsObj["certificate"].GetString();
+                    if(tlsObj.HasMember("ech") && tlsObj["ech"].IsObject())
+                    {
+                        rapidjson::Value &ech = tlsObj["ech"];
+                        if(ech.HasMember("enabled") && ech["enabled"].IsBool())
+                            node.EchEnable = ech["enabled"].GetBool();
+                        if(ech.HasMember("query_server_name") && ech["query_server_name"].IsString())
+                            node.EchQueryServerName = ech["query_server_name"].GetString();
+                        if(ech.HasMember("config"))
+                        {
+                            std::string pem;
+                            if(ech["config"].IsString())
+                                pem = ech["config"].GetString();
+                            else if(ech["config"].IsArray() && !ech["config"].Empty() && ech["config"][0].IsString())
+                                pem = ech["config"][0].GetString();
+                            if(!pem.empty())
+                            {
+                                // sing-box stores ECHConfigList as a PEM block; mihomo uses base64.
+                                std::string body;
+                                for(const std::string &line : split(pem, "\n"))
+                                {
+                                    std::string item = trim(line);
+                                    if(item.empty() || startsWith(item, "-----"))
+                                        continue;
+                                    body += item;
+                                }
+                                std::string raw = base64Decode(body);
+                                if(!raw.empty())
+                                    node.EchConfig = base64Encode(raw);
+                            }
+                        }
+                    }
                     if(tlsObj.HasMember("reality") && tlsObj["reality"].IsObject())
                     {
                         tls = "reality";
@@ -9033,6 +9316,105 @@ void explodeSingbox(rapidjson::Value &outbounds, std::vector<Proxy> &nodes)
                             reuse = singboxNode["reuse"].GetBool();
                         anyTLSConstruct(node, ANYTLS_DEFAULT_GROUP, ps, server, port, password, sni, alpnList, fingerprint, idle_session_check_interval, idle_session_timeout, min_idle_session, tfo, scv, tribool(), underlying_proxy, "", "", reuse);
                         break;
+                    case "naive"_hash:
+                    {
+                        group = NAIVE_DEFAULT_GROUP;
+                        user = GetMember(singboxNode, "username");
+                        password = GetMember(singboxNode, "password");
+                        std::string protocol = "https";
+                        if(singboxNode.HasMember("quic") && singboxNode["quic"].IsBool())
+                        {
+                            if(singboxNode["quic"].GetBool())
+                                protocol = "quic";
+                        }
+                        int insecure_concurrency = 0;
+                        if(singboxNode.HasMember("insecure_concurrency") && singboxNode["insecure_concurrency"].IsInt())
+                            insecure_concurrency = singboxNode["insecure_concurrency"].GetInt();
+                        std::string extra_headers;
+                        if(singboxNode.HasMember("extra_headers") && singboxNode["extra_headers"].IsObject())
+                        {
+                            for(const auto &header : singboxNode["extra_headers"].GetObject())
+                            {
+                                if(!header.name.IsString() || !header.value.IsString())
+                                    continue;
+                                if(!extra_headers.empty())
+                                    extra_headers += "\r\n";
+                                extra_headers += std::string(header.name.GetString()) + ": " + header.value.GetString();
+                            }
+                        }
+                        tribool udp_over_tcp;
+                        int udp_over_tcp_version = 0;
+                        if(singboxNode.HasMember("udp_over_tcp"))
+                        {
+                            const rapidjson::Value &uot = singboxNode["udp_over_tcp"];
+                            if(uot.IsBool())
+                                udp_over_tcp = uot.GetBool();
+                            else if(uot.IsObject())
+                            {
+                                if(uot.HasMember("enabled") && uot["enabled"].IsBool())
+                                    udp_over_tcp = uot["enabled"].GetBool();
+                                if(uot.HasMember("version") && uot["version"].IsInt())
+                                    udp_over_tcp_version = uot["version"].GetInt();
+                            }
+                        }
+                        naiveConstruct(node, group, ps, server, port, user, password, sni, protocol, insecure_concurrency, extra_headers, 0, 0, tribool(), tfo, scv, underlying_proxy);
+                        if(!ca_str.empty())
+                            node.Ca = ca_str;
+                        if(!udp_over_tcp.is_undef())
+                            node.UDPoverTCP = udp_over_tcp;
+                        if(udp_over_tcp_version > 0)
+                            node.UDPOverTCPVersion = udp_over_tcp_version;
+                        break;
+                    }
+                    case "ssh"_hash:
+                    {
+                        group = SSH_DEFAULT_GROUP;
+                        node.Type = ProxyType::SSH;
+                        node.Group = group;
+                        node.Remark = ps;
+                        node.Hostname = server;
+                        node.Port = to_int(port);
+                        node.UnderlyingProxy = underlying_proxy;
+                        node.Username = GetMember(singboxNode, "user");
+                        node.Password = GetMember(singboxNode, "password");
+                        node.SSHPrivateKey = GetMember(singboxNode, "private_key");
+                        node.SSHPrivateKeyPassphrase = GetMember(singboxNode, "private_key_passphrase");
+                        if(singboxNode.HasMember("host_key") && singboxNode["host_key"].IsArray())
+                        {
+                            for(const auto &v : singboxNode["host_key"].GetArray())
+                                if(v.IsString())
+                                    node.SSHHostKey.emplace_back(v.GetString());
+                        }
+                        if(singboxNode.HasMember("host_key_algorithms") && singboxNode["host_key_algorithms"].IsArray())
+                        {
+                            for(const auto &v : singboxNode["host_key_algorithms"].GetArray())
+                                if(v.IsString())
+                                    node.SSHHostKeyAlgorithms.emplace_back(v.GetString());
+                        }
+                        if(!tfo.is_undef())
+                            node.TCPFastOpen = tfo;
+                        break;
+                    }
+                    case "snell"_hash:
+                    {
+                        group = SNELL_DEFAULT_GROUP;
+                        password = GetMember(singboxNode, "psk");
+                        if(password.empty())
+                            password = GetMember(singboxNode, "password");
+                        obfs = GetMember(singboxNode, "obfs_mode");
+                        if(obfs == "none")
+                            obfs.clear();
+                        if(!obfs.empty())
+                            host = GetMember(singboxNode, "obfs_host");
+                        // sing-box network defaults to both; only "tcp" disables UDP
+                        std::string snell_network = GetMember(singboxNode, "network");
+                        snellConstruct(node, group, ps, server, port, password, obfs, host, (uint16_t)to_int(GetMember(singboxNode, "version")), tribool(snell_network != "tcp"), tfo, scv, underlying_proxy);
+                        if(singboxNode.HasMember("reuse") && singboxNode["reuse"].IsBool())
+                            node.Reuse = singboxNode["reuse"].GetBool();
+                        node.SnellUserKey = GetMember(singboxNode, "userkey");
+                        node.SnellMode = GetMember(singboxNode, "mode");
+                        break;
+                    }
                     default:
                         continue;
                 }
@@ -9082,6 +9464,8 @@ void explode(const std::string &link, Proxy &node)
         explodeTrustTunnel(link, node);
     else if(startsWith(link, "openvpn://"))
         explodeOpenVPN(link, node);
+    else if(startsWith(link, "naive+https://") || startsWith(link, "naive+http://") || startsWith(link, "naive+quic://"))
+        explodeNaive(link, node);
     else if(isLink(link))
         explodeHTTPSub(link, node);
 }
@@ -9168,7 +9552,7 @@ void explodeSub(std::string sub, std::vector<Proxy> &nodes)
                 {
                     rapidjson::Document document;
                     document.Parse(sub.c_str());
-                    if(!document.HasParseError() || document.IsObject())
+                    if(!document.HasParseError() && document.IsObject())
                     {
                         rapidjson::Value &value = document["outbounds"];
                         if(value.IsArray() && !value.Empty())

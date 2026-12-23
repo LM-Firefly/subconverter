@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <charconv>
 #include <iostream>
 #include <numeric>
 #include <cmath>
@@ -13,6 +14,7 @@
 #include "handler/settings.h"
 #include "parser/config/proxy.h"
 #include "script/script_quickjs.h"
+#include "utils/base64/base64.h"
 #include "utils/bitwise.h"
 #include "utils/file_extra.h"
 #include "utils/ini_reader/ini_reader.h"
@@ -31,6 +33,16 @@ extern string_array ss_ciphers, ssr_ciphers;
 const string_array clashr_protocols = {"origin", "auth_sha1_v4", "auth_aes128_md5", "auth_aes128_sha1", "auth_chain_a", "auth_chain_b"};
 const string_array clashr_obfs = {"plain", "http_simple", "http_post", "random_head", "tls1.2_ticket_auth", "tls1.2_ticket_fastauth"};
 const string_array clash_ssr_ciphers = {"rc4", "rc4-md5", "aes-128-ctr", "aes-192-ctr", "aes-256-ctr", "aes-128-cfb", "aes-192-cfb", "aes-256-cfb", "bf-cfb", "camellia-128-cfb", "camellia-192-cfb", "camellia-256-cfb", "cast5-cfb", "chacha20", "chacha20-ietf", "salsa20", "xchacha20", "none"};
+
+// Shortest round-trip representation of a Sudoku padding rate in [0, 1].
+static std::string paddingRateToString(double rate)
+{
+    char buf[32];
+    auto result = std::to_chars(buf, buf + sizeof(buf), rate);
+    if(result.ec != std::errc())
+        return std::to_string(rate);
+    return std::string(buf, result.ptr);
+}
 
 // QX tls-alpn hex encoding: each ALPN = length byte + ASCII bytes, all hex-encoded
 static std::string alpnListToHex(const string_array &alpnList)
@@ -427,7 +439,8 @@ bool applyMatcher(const std::string &rule, std::string &real_rule, const Proxy &
         {ProxyType::Sudoku, "SUDOKU"},
         {ProxyType::TrustTunnel,  "TRUSTTUNNEL"},
         {ProxyType::ShadowQuic, "SHADOWQUIC"},
-        {ProxyType::EasyTier, "EASYTIER"}
+        {ProxyType::EasyTier, "EASYTIER"},
+        {ProxyType::Naive, "NAIVE"}
     };
     if(startsWith(rule, "!!GROUP="))
     {
@@ -2734,8 +2747,16 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
                 singleproxy["padding-min"] = x.PaddingMin;
             if(x.PaddingMax > 0)
                 singleproxy["padding-max"] = x.PaddingMax;
+            if(x.PaddingRate >= 0)
+                singleproxy["padding-rate"] = x.PaddingRate;
             if(!x.TableType.empty())
                 singleproxy["table-type"] = x.TableType;
+            if(!x.ServerKey.empty())
+                singleproxy["server-key"] = x.ServerKey;
+            if(!x.UDPMode.empty())
+                singleproxy["udp-mode"] = x.UDPMode;
+            if(x.Conns > 0)
+                singleproxy["conns"] = x.Conns;
             if(!x.CustomTable.empty())
                 singleproxy["custom-table"] = x.CustomTable;
             if(!x.CustomTables.empty())
@@ -2749,27 +2770,32 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
                 singleproxy["handshake-timeout"] = x.HandshakeTimeout;
             if(!x.EnablePureDownlink.is_undef())
                 singleproxy["enable-pure-downlink"] = x.EnablePureDownlink.get();
-            if(!x.HTTPMaskMultiplex.empty())
-                singleproxy["multiplex"] = x.HTTPMaskMultiplex;
-            if(!x.DisableHTTPMask.is_undef() || !x.HTTPMask.is_undef() || !x.HTTPMaskMode.empty() || !x.HTTPMaskTLS.is_undef() ||
-               !x.HTTPMaskHost.empty() || !x.PathRoot.empty() || !x.HTTPMaskMultiplex.empty())
             {
-                YAML::Node httpmask;
-                if(!x.DisableHTTPMask.is_undef())
-                    httpmask["disable"] = x.DisableHTTPMask.get();
-                else if(!x.HTTPMask.is_undef())
-                    httpmask["disable"] = !x.HTTPMask.get();
-                if(!x.HTTPMaskMode.empty())
-                    httpmask["mode"] = x.HTTPMaskMode;
-                if(!x.HTTPMaskTLS.is_undef())
-                    httpmask["tls"] = x.HTTPMaskTLS.get();
-                if(!x.HTTPMaskHost.empty())
-                    httpmask["host"] = x.HTTPMaskHost;
-                if(!x.PathRoot.empty())
-                    httpmask["path-root"] = x.PathRoot;
-                if(!x.HTTPMaskMultiplex.empty())
-                    httpmask["multiplex"] = x.HTTPMaskMultiplex;
-                singleproxy["httpmask"] = httpmask;
+                // mihomo sudoku v2 (selected by server-key) ignores every v1-only field, so do not emit them at all.
+                const bool sudokuV2 = !x.ServerKey.empty();
+                if(!sudokuV2 && !x.HTTPMaskMultiplex.empty())
+                    singleproxy["multiplex"] = x.HTTPMaskMultiplex;
+                // v2 only reads disable, tls and host from the httpmask object; mode, path-root and multiplex are v1-only and are rejected by mihomo when v2 is in use.
+                const bool hasHTTPMask = !x.DisableHTTPMask.is_undef() || !x.HTTPMask.is_undef() || !x.HTTPMaskTLS.is_undef() || !x.HTTPMaskHost.empty() || (!sudokuV2 && (!x.HTTPMaskMode.empty() || !x.PathRoot.empty() || !x.HTTPMaskMultiplex.empty()));
+                if(hasHTTPMask)
+                {
+                    YAML::Node httpmask;
+                    if(!x.DisableHTTPMask.is_undef())
+                        httpmask["disable"] = x.DisableHTTPMask.get();
+                    else if(!x.HTTPMask.is_undef())
+                        httpmask["disable"] = !x.HTTPMask.get();
+                    if(!sudokuV2 && !x.HTTPMaskMode.empty())
+                        httpmask["mode"] = x.HTTPMaskMode;
+                    if(!x.HTTPMaskTLS.is_undef())
+                        httpmask["tls"] = x.HTTPMaskTLS.get();
+                    if(!x.HTTPMaskHost.empty())
+                        httpmask["host"] = x.HTTPMaskHost;
+                    if(!sudokuV2 && !x.PathRoot.empty())
+                        httpmask["path-root"] = x.PathRoot;
+                    if(!sudokuV2 && !x.HTTPMaskMultiplex.empty())
+                        httpmask["multiplex"] = x.HTTPMaskMultiplex;
+                    singleproxy["httpmask"] = httpmask;
+                }
             }
             if(!tfo.is_undef())
                 singleproxy["tfo"] = tfo.get();
@@ -3047,6 +3073,54 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
                 }
             }
             break;
+        case ProxyType::Naive:
+            singleproxy["type"] = "naive";
+            if(!x.Username.empty())
+                singleproxy["username"] = x.Username;
+            singleproxy["password"] = x.Password;
+            if(!x.NaiveProtocol.empty() && x.NaiveProtocol != "https")
+                singleproxy["protocol"] = x.NaiveProtocol;
+            if(x.NaiveProtocol != "http")
+            {
+                if(!x.SNI.empty())
+                    singleproxy["sni"] = x.SNI;
+                if(!x.EchEnable.is_undef() || !x.EchConfig.empty() || !x.EchQueryServerName.empty())
+                {
+                    if(!x.EchEnable.is_undef())
+                        singleproxy["ech-opts"]["enable"] = x.EchEnable.get();
+                    else
+                        singleproxy["ech-opts"]["enable"] = true;
+                    if(!x.EchConfig.empty())
+                        singleproxy["ech-opts"]["config"] = x.EchConfig;
+                    if(!x.EchQueryServerName.empty())
+                        singleproxy["ech-opts"]["query-server-name"] = x.EchQueryServerName;
+                }
+            }
+            if(!x.Ca.empty())
+                singleproxy["ca"] = x.Ca;
+            else if(!x.Certificate.empty())
+                singleproxy["ca"] = x.Certificate;
+            if(!x.UDPoverTCP.is_undef())
+                singleproxy["udp-over-tcp"] = x.UDPoverTCP.get();
+            if(x.UDPOverTCPVersion > 0)
+                singleproxy["udp-over-tcp-version"] = x.UDPOverTCPVersion;
+            if(x.NaiveInsecureConcurrency > 0)
+                singleproxy["insecure-concurrency"] = x.NaiveInsecureConcurrency;
+            if(x.NaiveIdleTimeout > 0)
+                singleproxy["idle-timeout"] = x.NaiveIdleTimeout;
+            if(x.NaiveTunnelTimeout > 0)
+                singleproxy["tunnel-timeout"] = x.NaiveTunnelTimeout;
+            if(!x.NaiveExtraHeaders.empty())
+                singleproxy["extra-headers"] = x.NaiveExtraHeaders;
+            if(!x.IPVersion.empty())
+                singleproxy["ip-version"] = x.IPVersion;
+            if(!x.MPTCP.is_undef())
+                singleproxy["mptcp"] = x.MPTCP.get();
+            if(!x.InterfaceName.empty())
+                singleproxy["interface-name"] = x.InterfaceName;
+            if(x.RoutingMark > 0)
+                singleproxy["routing-mark"] = x.RoutingMark;
+            break;
         case ProxyType::ShadowQuic:
             singleproxy["type"] = "shadow-quic";
             if(!x.Username.empty())
@@ -3207,8 +3281,14 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
         if(!clashR && !x.UnderlyingProxy.empty())
             singleproxy["dialer-proxy"] = x.UnderlyingProxy;
         if(!tfo.is_undef())
-            singleproxy["fast-open"] = tfo.get();
-        if(!x.NameCertVerify.empty())
+        {
+            // mihomo's naive outbound follows BasicOption and spells it "tfo".
+            if(x.Type == ProxyType::Naive)
+                singleproxy["tfo"] = tfo.get();
+            else
+                singleproxy["fast-open"] = tfo.get();
+        }
+        if(!x.NameCertVerify.empty() && x.Type != ProxyType::Naive)
             singleproxy["name-cert-verify"] = x.NameCertVerify;
         if(proxy_block)
             singleproxy.SetStyle(YAML::EmitterStyle::Block);
@@ -4329,9 +4409,9 @@ std::string proxyToSurfboard(std::vector<Proxy> &nodes, const std::string &base_
 
 std::string proxyToSingle(std::vector<Proxy> &nodes, int types, extra_settings &ext)
 {
-    /// types: SS=1 SSR=2 VMess=4 Trojan=8 hysteria=16 vless=32 sudoku=64 hysteria2=128 tuic=256 anytls=512 trusttunnel=1024 mieru=2048 wireguard=4096 masque=8192 openvpn=16384 shadowquic=32768
+    /// types: SS=1 SSR=2 VMess=4 Trojan=8 hysteria=16 vless=32 sudoku=64 hysteria2=128 tuic=256 anytls=512 trusttunnel=1024 mieru=2048 wireguard=4096 masque=8192 openvpn=16384 shadowquic=32768 naive=65536
     std::string proxyStr, allLinks;
-    bool ss = GETBIT(types, 1), ssr = GETBIT(types, 2), vmess = GETBIT(types, 3), trojan = GETBIT(types, 4), hysteria = GETBIT(types, 5), vless = GETBIT(types, 6), sudoku = GETBIT(types, 7), hysteria2 = GETBIT(types, 8), tuic = GETBIT(types, 9), anytls = GETBIT(types, 10), trusttunnel = GETBIT(types, 11), mieru = GETBIT(types, 12), wireguard = GETBIT(types, 13), masque = GETBIT(types, 14), openvpn = GETBIT(types, 15), shadowquic = GETBIT(types, 16);
+    bool ss = GETBIT(types, 1), ssr = GETBIT(types, 2), vmess = GETBIT(types, 3), trojan = GETBIT(types, 4), hysteria = GETBIT(types, 5), vless = GETBIT(types, 6), sudoku = GETBIT(types, 7), hysteria2 = GETBIT(types, 8), tuic = GETBIT(types, 9), anytls = GETBIT(types, 10), trusttunnel = GETBIT(types, 11), mieru = GETBIT(types, 12), wireguard = GETBIT(types, 13), masque = GETBIT(types, 14), openvpn = GETBIT(types, 15), shadowquic = GETBIT(types, 16), naive = GETBIT(types, 17);
 
     for(Proxy &x : nodes)
     {
@@ -4482,14 +4562,22 @@ std::string proxyToSingle(std::vector<Proxy> &nodes, int types, extra_settings &
             proxyStr = "sudoku://" + hostname + ":" + port;
             if(!x.Key.empty())
                 proxyStr += "?" + std::string("key=") + urlEncode(x.Key);
+            if(!x.ServerKey.empty())
+                proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("server-key=") + urlEncode(x.ServerKey);
             if(!x.AEAD.empty())
                 proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("aead-method=") + urlEncode(x.AEAD);
             if(x.PaddingMin > 0)
                 proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("padding-min=") + std::to_string(x.PaddingMin);
             if(x.PaddingMax > 0)
                 proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("padding-max=") + std::to_string(x.PaddingMax);
+            if(x.PaddingRate >= 0)
+                proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("padding-rate=") + paddingRateToString(x.PaddingRate);
             if(!x.TableType.empty())
                 proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("table-type=") + urlEncode(x.TableType);
+            if(!x.UDPMode.empty())
+                proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("udp-mode=") + urlEncode(x.UDPMode);
+            if(x.Conns > 0)
+                proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("conns=") + std::to_string(x.Conns);
             if(!x.HTTPMask.is_undef())
                 proxyStr += (proxyStr.find('?') == std::string::npos ? "?" : "&") + std::string("http-mask=") + (x.HTTPMask.get() ? "1" : "0");
             if(!x.HTTPMaskMode.empty())
@@ -5003,6 +5091,30 @@ std::string proxyToSingle(std::vector<Proxy> &nodes, int types, extra_settings &
                     proxyStr += "/?" + query;
             }
             proxyStr += "#" + urlEncode(remark);
+            break;
+        case ProxyType::Naive:
+            if(!naive)
+                continue;
+            // format: naive+(https|http|quic)://[username:]password@host:port?sni=<sni>&insecure-concurrency=<num>#remarks
+            proxyStr = (x.NaiveProtocol == "quic" ? "naive+quic://" : x.NaiveProtocol == "http" ? "naive+http://" : "naive+https://") + (username.empty() ? urlEncode(password) : urlEncode(username) + ":" + urlEncode(password)) + "@" + (isIPv6(hostname) ? "[" + hostname + "]" : hostname) + ":" + port;
+            {
+                std::string query;
+                auto append_query = [&query](const std::string &key, const std::string &value) {
+                    if(value.empty())
+                        return;
+                    if(!query.empty())
+                        query += "&";
+                    query += key + "=" + value;
+                };
+                if(!x.SNI.empty())
+                    append_query("sni", urlEncode(x.SNI));
+                if(x.NaiveInsecureConcurrency > 0)
+                    append_query("insecure-concurrency", std::to_string(x.NaiveInsecureConcurrency));
+                if(!query.empty())
+                    proxyStr += "?" + query;
+            }
+            if(!remark.empty())
+                proxyStr += "#" + urlEncode(remark);
             break;
         case ProxyType::VLESS:
             if(!vless)
@@ -6604,6 +6716,14 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
             if(x.MaxStreams > 0)
                 proxy += ",max-stream-count=" + std::to_string(x.MaxStreams);
             break;
+        case ProxyType::Mieru:
+            // Loon mieru: single TCP endpoint only, no port hopping and no UDP transport
+            if(x.Port == 0 || !x.Ports.empty() || !x.PortRange.empty() || toLower(transproto) != "tcp")
+                continue;
+            proxy = "mieru," + hostname + "," + port + ",\"" + username + "\",\"" + password + "\"";
+            if(!x.TrafficPattern.empty())
+                proxy += ",traffic-pattern=" + x.TrafficPattern; // base64, unquoted, keeps the '=' padding
+            break;
         case ProxyType::Tailscale:
             proxy = "tailscale";
             if(!x.TailscaleControlURL.empty())
@@ -6670,6 +6790,7 @@ std::string proxyToLoon(std::vector<Proxy> &nodes, const std::string &base_conf,
             case ProxyType::AnyTLS:
             case ProxyType::Snell:
             case ProxyType::Tailscale:
+            case ProxyType::Mieru:
                 return true;
             default:
                 return false;
@@ -6986,6 +7107,43 @@ static rapidjson::Value buildSingBoxHysteria2ServerPorts(const std::string &port
         }
 
         result.PushBack(rapidjson::Value(port_entry.c_str(), allocator), allocator);
+    }
+    return result;
+}
+
+// mihomo keeps ECHConfigList as base64, while sing-box expects a PEM block of
+// the same bytes.  Normalize through a decode/encode round trip so URL-safe or
+// unpadded input still produces a valid PEM body.
+static std::string echConfigToSingBoxPEM(const std::string &config)
+{
+    if(config.empty())
+        return "";
+    if(startsWith(config, "-----BEGIN"))
+        return config;
+    std::string raw = base64Decode(config, true);
+    if(raw.empty())
+        return "";
+    std::string encoded = base64Encode(raw), result = "-----BEGIN ECH CONFIGS-----\n";
+    for(string_size i = 0; i < encoded.size(); i += 64)
+        result += encoded.substr(i, 64) + "\n";
+    result += "-----END ECH CONFIGS-----";
+    return result;
+}
+
+// mihomo: "Header: value\r\nHeader2: value2"; sing-box: { "Header": "value" }.
+static rapidjson::Value naiveHeadersToSingBox(const std::string &headers, rapidjson::MemoryPoolAllocator<> &allocator)
+{
+    rapidjson::Value result(rapidjson::kObjectType);
+    for(const std::string &line : split(replaceAllDistinct(headers, "\r\n", "\n"), "\n"))
+    {
+        std::string item = trim(line);
+        string_size pos = item.find(':');
+        if(pos == std::string::npos)
+            continue;
+        std::string key = trim(item.substr(0, pos)), value = trim(item.substr(pos + 1));
+        if(key.empty())
+            continue;
+        result.AddMember(rapidjson::Value(key.c_str(), allocator), rapidjson::Value(value.c_str(), allocator), allocator);
     }
     return result;
 }
@@ -7317,6 +7475,62 @@ void proxyToSingBox(std::vector<Proxy> &nodes, rapidjson::Document &json, std::v
                 addSingBoxCommonMembers(proxy, x, "anytls", allocator);
                 if(!x.Password.empty())
                     proxy.AddMember("password", rapidjson::StringRef(x.Password.c_str()), allocator);
+                break;
+            }
+            case ProxyType::Naive:
+            {
+                addSingBoxCommonMembers(proxy, x, "naive", allocator);
+                if(!x.Username.empty())
+                    proxy.AddMember("username", rapidjson::StringRef(x.Username.c_str()), allocator);
+                proxy.AddMember("password", rapidjson::StringRef(x.Password.c_str()), allocator);
+                if(x.NaiveProtocol == "quic")
+                    proxy.AddMember("quic", true, allocator);
+                if(x.NaiveInsecureConcurrency > 0)
+                    proxy.AddMember("insecure_concurrency", x.NaiveInsecureConcurrency, allocator);
+                if(!x.NaiveExtraHeaders.empty())
+                {
+                    rapidjson::Value headers = naiveHeadersToSingBox(x.NaiveExtraHeaders, allocator);
+                    if(headers.MemberCount() > 0)
+                        proxy.AddMember("extra_headers", headers, allocator);
+                }
+                if(!x.UDPoverTCP.is_undef())
+                {
+                    if(x.UDPoverTCP.get())
+                    {
+                        rapidjson::Value udp_over_tcp(rapidjson::kObjectType);
+                        udp_over_tcp.AddMember("enabled", true, allocator);
+                        if(x.UDPOverTCPVersion > 0)
+                            udp_over_tcp.AddMember("version", x.UDPOverTCPVersion, allocator);
+                        proxy.AddMember("udp_over_tcp", udp_over_tcp, allocator);
+                    }
+                    else
+                        proxy.AddMember("udp_over_tcp", false, allocator);
+                }
+                // naive requires TLS and only accepts server_name/certificate/certificate_path/ech,
+                // so the generic TLS block below must not run for it
+                rapidjson::Value tls(rapidjson::kObjectType);
+                tls.AddMember("enabled", true, allocator);
+                if(!x.SNI.empty())
+                    tls.AddMember("server_name", rapidjson::StringRef(x.SNI.c_str()), allocator);
+                if(!x.Ca.empty())
+                    tls.AddMember("certificate", rapidjson::StringRef(x.Ca.c_str()), allocator);
+                else if(!x.CaStr.empty())
+                    tls.AddMember("certificate", rapidjson::StringRef(x.CaStr.c_str()), allocator);
+                if(!x.EchEnable.is_undef() || !x.EchConfig.empty() || !x.EchQueryServerName.empty())
+                {
+                    rapidjson::Value ech(rapidjson::kObjectType);
+                    ech.AddMember("enabled", !x.EchEnable.is_undef() ? x.EchEnable.get() : true, allocator);
+                    if(!x.EchConfig.empty())
+                    {
+                        std::string config = echConfigToSingBoxPEM(x.EchConfig);
+                        if(!config.empty())
+                            ech.AddMember("config", rapidjson::Value(config.c_str(), allocator), allocator);
+                    }
+                    if(!x.EchQueryServerName.empty())
+                        ech.AddMember("query_server_name", rapidjson::StringRef(x.EchQueryServerName.c_str()), allocator);
+                    tls.AddMember("ech", ech, allocator);
+                }
+                proxy.AddMember("tls", tls, allocator);
                 break;
             }
             default:

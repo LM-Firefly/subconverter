@@ -1,7 +1,8 @@
 .idea
+.mimocode
 .vscode
 .xmake
-/tmp
+tmp
 转换后
 转换前
 base/cache

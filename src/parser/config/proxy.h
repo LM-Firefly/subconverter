@@ -39,7 +39,8 @@ enum class ProxyType
     ZeroTier,
     ShadowQuic,
     EasyTier,
-    H2Connect
+    H2Connect,
+    Naive
 };
 
 inline String getProxyTypeName(ProxyType type)
@@ -98,6 +99,8 @@ inline String getProxyTypeName(ProxyType type)
         return "EasyTier";
     case ProxyType::H2Connect:
         return "H2Connect";
+    case ProxyType::Naive:
+        return "Naive";
     default:
         return "Unknown";
     }
@@ -551,7 +554,13 @@ struct Proxy
     String AEAD;
     int PaddingMin = 0;
     int PaddingMax = 0;
+    double PaddingRate = -1; // [0, 1] when set; negative means unset
     String TableType;
+    // Sudoku v2 (tsudoku) fields. A non-empty ServerKey selects v2, where Key is
+    // the user's private key instead of the shared PSK.
+    String ServerKey;
+    String UDPMode; // "on" (default), "off" or "force"
+    int Conns = 0;  // session pool size, 0 means mihomo's default
 
     // TrustTunnel-specific
     tribool HealthCheck;
@@ -602,6 +611,13 @@ struct Proxy
     tribool EasyTierSecureMode;
     String EasyTierLocalPrivateKey;
     String EasyTierLocalPublicKey;
+
+    // Naive-specific
+    String NaiveProtocol; // "https" (default), "http" or "quic"
+    int NaiveInsecureConcurrency = 0;
+    String NaiveExtraHeaders;
+    uint32_t NaiveIdleTimeout = 0;
+    uint32_t NaiveTunnelTimeout = 0;
 };
 
 #define SS_DEFAULT_GROUP "SSProvider"
@@ -628,5 +644,6 @@ struct Proxy
 #define ZEROTIER_DEFAULT_GROUP "ZeroTierProvider"
 #define SHADOWQUIC_DEFAULT_GROUP "ShadowQuicProvider"
 #define EASYTIER_DEFAULT_GROUP "EasyTierProvider"
+#define NAIVE_DEFAULT_GROUP "NaiveProvider"
 
 #endif // PROXY_H_INCLUDED
