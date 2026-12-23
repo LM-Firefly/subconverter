@@ -398,13 +398,17 @@ void openvpnConstruct(Proxy &node, const std::string &group, const std::string &
 void hysteriaConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &ports, const std::string &protocol, const std::string &obfs_protocol, const std::string &up, const std::string &up_speed, const std::string &down, const std::string &down_speed, const std::string &auth, const std::string &auth_str, const std::string &obfs, const std::string &sni, const std::string &fingerprint, const std::string &ca, const std::string &ca_str, const std::string &recv_window_conn, const std::string &recv_window, const std::string &disable_mtu_discovery, const std::string &hop_interval, const std::vector<std::string> &alpnList, const std::string &alpn, tribool tfo, tribool scv, const std::string &underlying_proxy)
 {
     commonConstruct(node, ProxyType::Hysteria, group, remarks, server, port, tribool(), tfo, scv, tribool(), underlying_proxy);
+    node.TLSSecure = true; // Hysteria always runs over QUIC TLS
     node.Ports = ports;
     node.Protocol = protocol;
     node.OBFSParam = obfs_protocol;
     if (!up.empty())
     {
         if (up.length() > 4 && up.find("bps") == up.length() - 3)
+        {
             node.Up = up;
+            node.UpSpeed = to_int(regReplace(up, " ?(\\w*bps)", ""));
+        }
         else
         {
             node.UpSpeed = to_int(up);
@@ -420,7 +424,10 @@ void hysteriaConstruct(Proxy &node, const std::string &group, const std::string 
     if (!down.empty())
     {
         if (down.length() > 4 && down.find("bps") == down.length() - 3)
+        {
             node.Down = down;
+            node.DownSpeed = to_int(regReplace(down, " ?(\\w*bps)", ""));
+        }
         else
         {
             node.DownSpeed = to_int(down);
@@ -455,6 +462,7 @@ void hysteriaConstruct(Proxy &node, const std::string &group, const std::string 
 void hysteria2Construct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &ports, const std::string &up, const std::string &down, const std::string &password, const std::string &auth, const std::string &obfs, const std::string &obfs_password, const std::string &sni, const std::string &fingerprint, const std::string &ca, const std::string &ca_str, const std::string &cwnd, const std::string &hop_interval, const std::string &ech_enable, const std::string &ech_config, const std::string &initial_stream_receive_window, const std::string &max_stream_receive_window, const std::string &initial_connection_receive_window, const std::string &max_connection_receive_window, tribool udp, tribool tfo, tribool scv, const std::string &underlying_proxy, const std::vector<std::string> &alpnList, uint32_t obfs_min_packet_size, uint32_t obfs_max_packet_size, uint32_t udp_mtu, tribool realm_enable, const std::string &realm_server_url, const std::string &realm_token, const std::string &realm_id, const std::vector<std::string> &realm_stun_servers, const std::string &realm_sni, tribool realm_skip_cert_verify, const std::string &realm_fingerprint, const std::string &realm_certificate, const std::string &realm_private_key, const std::vector<std::string> &realm_alpn_list)
 {
     commonConstruct(node, ProxyType::Hysteria2, group, remarks, server, port, udp, tfo, scv, tribool(), underlying_proxy);
+    node.TLSSecure = true; // Hysteria2 always runs over QUIC TLS
     if(!up.empty())
     {
         if(up.find("bps") != std::string::npos || up.find("Mbps") != std::string::npos || up.find("Kbps") != std::string::npos || up.find("Gbps") != std::string::npos)
@@ -562,6 +570,7 @@ void masqueConstruct(Proxy &node, const std::string &group, const std::string &r
 void TUICConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &uuid, const std::string &password, const std::string &ip, const std::string &heartbeat_interval, const std::string &alpn, const std::string &disable_sni, const std::string &reduce_rtt, const std::string &request_timeout, const std::string &udp_relay_mode, const std::string &congestion_controller, const std::string &max_udp_relay_packet_size, const std::string &max_open_streams, const std::string &sni, const std::string &fast_open, const std::string &token, const std::string &version, tribool tfo, tribool scv, const std::string &underlying_proxy, tribool udp_over_stream, int udp_over_stream_version, const std::string &cwnd, const std::string &recv_window_conn, const std::string &recv_window, tribool disable_mtu_discovery, const std::string &max_datagram_frame_size)
 {
     commonConstruct(node, ProxyType::TUIC, group, remarks, server, port, tribool(), tfo, scv, tribool(), underlying_proxy);
+        node.TLSSecure = true; // TUIC always runs over QUIC TLS
         node.Password = password;
         node.UUID = uuid;
         node.IP = ip;
@@ -605,6 +614,7 @@ void gostRelayConstruct(Proxy &node, const std::string &group, const std::string
 void anyTLSConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &password, const std::string &sni, const std::vector<std::string> &alpnList, const std::string &fingerprint, const std::string &idle_session_check_interval, const std::string &idle_session_timeout, const std::string &min_idle_session, tribool tfo, tribool scv, tribool tls13, const std::string &underlying_proxy, const std::string &padding_scheme, const std::string &ip_version, tribool reuse, tribool udp)
 {
     commonConstruct(node, ProxyType::AnyTLS, group, remarks, server, port, tribool(), tfo, scv, tls13, underlying_proxy);
+        node.TLSSecure = true; // AnyTLS always runs over TLS
         node.Password = password;
         node.SNI = sni;
         if(!alpnList.empty())
@@ -828,6 +838,7 @@ void explodeVmess(std::string vmess, Proxy &node)
     std::string version, ps, add, port, type, id, aid, net, path, host, tls, sni;
     std::string fingerprint, client_fingerprint, alpn, ip_version, packet_encoding;
     std::string ech_config, skip_cert_verify_str, udp_str, tfo_str, authenticated_length_str, global_padding_str, ech_enable_str;
+    tribool v2ray_http_upgrade;
     Document jsondata;
     std::vector<std::string> vArray;
 
@@ -868,6 +879,11 @@ void explodeVmess(std::string vmess, Proxy &node)
     GetMember(jsondata, "id", id);
     GetMember(jsondata, "aid", aid);
     GetMember(jsondata, "net", net);
+    if(net == "httpupgrade") // v2rayN encodes HTTPUpgrade in "net"
+    {
+        net = "ws";
+        v2ray_http_upgrade = tribool(true);
+    }
     GetMember(jsondata, "tls", tls);
 
     GetMember(jsondata, "host", host);
@@ -924,10 +940,18 @@ void explodeVmess(std::string vmess, Proxy &node)
         break;
     }
     add = trim(add);
-    // Parse alpn list
+    // Parse alpn list (comma separated inside the JSON string)
     std::vector<std::string> alpnList;
     if(!alpn.empty())
-        alpnList.push_back(alpn);
+    {
+        auto alpn_parts = split(alpn, ",");
+        for(const auto &part : alpn_parts)
+        {
+            std::string value = trim(part);
+            if(!value.empty())
+                alpnList.push_back(value);
+        }
+    }
     // Convert string booleans to tribool
     tribool udp = udp_str == "true" || udp_str == "1" ? tribool(true) : (udp_str == "false" || udp_str == "0" ? tribool(false) : tribool());
     tribool tfo = tfo_str == "true" || tfo_str == "1" ? tribool(true) : (tfo_str == "false" || tfo_str == "0" ? tribool(false) : tribool());
@@ -948,7 +972,7 @@ void explodeVmess(std::string vmess, Proxy &node)
     if(!ech_config.empty())
         node.EchConfig = ech_config;
 
-    vmessConstruct(node, V2RAY_DEFAULT_GROUP, ps, add, port, type, id, aid, net, "auto", path, host, "", tls, sni, alpnList, udp, tfo, scv, tribool(), "", fingerprint, client_fingerprint);
+    vmessConstruct(node, V2RAY_DEFAULT_GROUP, ps, add, port, type, id, aid, net, "auto", path, host, "", tls, sni, alpnList, udp, tfo, scv, tribool(), "", fingerprint, client_fingerprint, v2ray_http_upgrade);
 }
 
 void explodeVmessConf(std::string content, std::vector<Proxy> &nodes)
@@ -1554,7 +1578,7 @@ void explodeHTTPSub(std::string link, Proxy &node)
 void explodeTrojan(std::string trojan, Proxy &node)
 {
     std::string server, port, psk, addition, group, remark, host, path, network, fp, sni;
-    tribool udp, tfo, scv;
+    tribool udp, tfo, scv, v2ray_http_upgrade;
     if (startsWith(trojan, "trojan://"))
         trojan.erase(0, 9);
     if (startsWith(trojan, "trojan-go://"))
@@ -1602,6 +1626,14 @@ void explodeTrojan(std::string trojan, Proxy &node)
             path = urlDecode(path);
         network = "ws";
     }
+    else if(getUrlArg(addition, "type") == "httpupgrade")
+    {
+        path = getUrlArg(addition, "path");
+        if(path.substr(0, 3) == "%2F")
+            path = urlDecode(path);
+        network = "ws";
+        v2ray_http_upgrade = tribool(true);
+    }
     else if(getUrlArg(addition, "type") == "grpc")
     {
         path = getUrlArg(addition, "serviceName");
@@ -1624,7 +1656,7 @@ void explodeTrojan(std::string trojan, Proxy &node)
         remark = server + ":" + port;
     if(group.empty())
         group = TROJAN_DEFAULT_GROUP;
-    std::string alpn = getUrlArg(addition, "alpn");
+    std::string alpn = urlDecode(getUrlArg(addition, "alpn"));
     std::vector<std::string> alpnList;
     if(!alpn.empty())
     {
@@ -1641,7 +1673,7 @@ void explodeTrojan(std::string trojan, Proxy &node)
             alpnList.push_back(value);
     }
 
-    trojanConstruct(node, group, remark, server, port, psk, network, host, path, fp, sni, alpnList, true, udp, tfo, scv);
+    trojanConstruct(node, group, remark, server, port, psk, network, host, path, fp, sni, alpnList, true, udp, tfo, scv, tribool(), "", v2ray_http_upgrade);
 }
 
 void explodeWireguard(std::string wg, Proxy &node)
@@ -1889,6 +1921,28 @@ void explodeNetch(std::string netch, Proxy &node)
     default:
         return;
     }
+}
+
+static void parseClashSmux(const Node &smux, Proxy &node)
+{
+    if(!smux.IsDefined())
+        return;
+    if(smux["enabled"].IsDefined())
+        node.SmuxEnabled = safe_as<bool>(smux["enabled"]);
+    if(smux["protocol"].IsDefined())
+        smux["protocol"] >>= node.SmuxProtocol;
+    if(smux["max-connections"].IsDefined())
+        node.SmuxMaxConnections = safe_as<int>(smux["max-connections"]);
+    if(smux["min-streams"].IsDefined())
+        node.SmuxMinStreams = safe_as<int>(smux["min-streams"]);
+    if(smux["max-streams"].IsDefined())
+        node.SmuxMaxStreams = safe_as<int>(smux["max-streams"]);
+    if(smux["padding"].IsDefined())
+        node.SmuxPadding = safe_as<bool>(smux["padding"]);
+    if(smux["statistic"].IsDefined())
+        node.SmuxStatistic = safe_as<bool>(smux["statistic"]);
+    if(smux["only-tcp"].IsDefined())
+        node.SmuxOnlyTcp = safe_as<bool>(smux["only-tcp"]);
 }
 
 void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
@@ -2663,25 +2717,7 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
                 singleproxy["client-fingerprint"] >>= client_fingerprint;
             if(singleproxy["udp-over-tcp-version"].IsDefined())
                 udp_over_tcp_version = safe_as<int>(singleproxy["udp-over-tcp-version"]);
-            if(singleproxy["smux"].IsDefined())
-            {
-                if(singleproxy["smux"]["enabled"].IsDefined())
-                    node.SmuxEnabled = safe_as<bool>(singleproxy["smux"]["enabled"]);
-                if(singleproxy["smux"]["protocol"].IsDefined())
-                    singleproxy["smux"]["protocol"] >>= node.SmuxProtocol;
-                if(singleproxy["smux"]["max-connections"].IsDefined())
-                    node.SmuxMaxConnections = safe_as<int>(singleproxy["smux"]["max-connections"]);
-                if(singleproxy["smux"]["min-streams"].IsDefined())
-                    node.SmuxMinStreams = safe_as<int>(singleproxy["smux"]["min-streams"]);
-                if(singleproxy["smux"]["max-streams"].IsDefined())
-                    node.SmuxMaxStreams = safe_as<int>(singleproxy["smux"]["max-streams"]);
-                if(singleproxy["smux"]["padding"].IsDefined())
-                    node.SmuxPadding = safe_as<bool>(singleproxy["smux"]["padding"]);
-                if(singleproxy["smux"]["statistic"].IsDefined())
-                    node.SmuxStatistic = safe_as<bool>(singleproxy["smux"]["statistic"]);
-                if(singleproxy["smux"]["only-tcp"].IsDefined())
-                    node.SmuxOnlyTcp = safe_as<bool>(singleproxy["smux"]["only-tcp"]);
-            }
+            parseClashSmux(singleproxy["smux"], node);
             if(singleproxy["ip-version"].IsDefined())
                 singleproxy["ip-version"] >>= ip_version;
             if(singleproxy["mptcp"].IsDefined())
@@ -3546,9 +3582,13 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
                             else if(singleproxy["xhttp-opts"]["hKeepAlivePeriod"].IsDefined())
                                 node.XHTTPReuseHKeepAlivePeriod = safe_as<uint32_t>(singleproxy["xhttp-opts"]["hKeepAlivePeriod"]);
                         }
+                        if(singleproxy["xhttp-opts"]["max-receive-buffer-per-stream"].IsDefined())
+                            node.XHTTPMaxReceiveBufferPerStream = safe_as<uint32_t>(singleproxy["xhttp-opts"]["max-receive-buffer-per-stream"]);
                         if(singleproxy["xhttp-opts"]["download-settings"].IsDefined())
                         {
                             auto download = singleproxy["xhttp-opts"]["download-settings"];
+                            if(download["max-receive-buffer-per-stream"].IsDefined())
+                                node.XHTTPDownloadMaxReceiveBufferPerStream = safe_as<int>(download["max-receive-buffer-per-stream"]);
                             if(download["path"].IsDefined())
                                 download["path"] >>= node.XHTTPDownloadPath;
                             if(download["host"].IsDefined())
@@ -3718,14 +3758,7 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
             if(singleproxy["reality-opts"].IsDefined())
             {
                 if(singleproxy["reality-opts"]["servername"].IsDefined())
-                {
-                    singleproxy["reality-opts"]["servername"] >>= host;
-                    sni = host;
-                }
-                else
-                {
-                    host = singleproxy["sni"].IsDefined() ? safe_as<std::string>(singleproxy["sni"]) : safe_as<std::string>(singleproxy["servername"]);
-                }
+                    singleproxy["reality-opts"]["servername"] >>= sni;
                 singleproxy["reality-opts"]["public-key"] >>= public_key;
                 singleproxy["reality-opts"]["short-id"] >>= short_id;
                 if(singleproxy["reality-opts"]["support-x25519mlkem768"].IsDefined())
@@ -3933,6 +3966,14 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
                 node.SmuxEnabled = safe_as<bool>(singleproxy["mux"]);
             if(singleproxy["forward"].IsDefined())
                 node.GostRelayForward = safe_as<bool>(singleproxy["forward"]);
+            if(singleproxy["ws"].IsDefined())
+                node.GostRelayWS = safe_as<bool>(singleproxy["ws"]);
+            if(singleproxy["ws-opts"].IsDefined())
+            {
+                singleproxy["ws-opts"]["path"] >>= node.GostRelayWSPath;
+                if(singleproxy["ws-opts"]["headers"].IsDefined())
+                    node.GostRelayWSHeaders = encodeHTTPHeaderMap(singleproxy["ws-opts"]["headers"]);
+            }
             if(singleproxy["fingerprint"].IsDefined())
                 singleproxy["fingerprint"] >>= fingerprint;
             if(singleproxy["client-fingerprint"].IsDefined())
@@ -4418,6 +4459,17 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
             continue;
         }
 
+        switch(hash_(proxytype))
+        {
+            case "vmess"_hash:
+            case "trojan"_hash:
+            case "vless"_hash:
+                parseClashSmux(singleproxy["smux"], node);
+                break;
+            default:
+                break;
+        }
+
         node.Id = index;
         nodes.emplace_back(std::move(node));
         index++;
@@ -4430,6 +4482,7 @@ void explodeStdVMess(std::string vmess, Proxy &node)
     std::string add, port, type, id, aid, net, path, host, tls, remarks;
     std::string fingerprint, client_fingerprint, sni, alpn, skip_cert_verify, udp_str, tfo_str, ip_version;
     std::string addition;
+    tribool v2ray_http_upgrade;
     vmess = vmess.substr(8);
     string_size pos;
     pos = vmess.rfind('#');
@@ -4449,8 +4502,14 @@ void explodeStdVMess(std::string vmess, Proxy &node)
         break;
     case "http"_hash:
     case "ws"_hash:
+    case "httpupgrade"_hash:
         host = getUrlArg(addition, "host");
         path = getUrlArg(addition, "path");
+        if(net == "httpupgrade")
+        {
+            net = "ws";
+            v2ray_http_upgrade = tribool(true);
+        }
         break;
     case "quic"_hash:
         type = getUrlArg(addition, "security");
@@ -4462,10 +4521,18 @@ void explodeStdVMess(std::string vmess, Proxy &node)
     }
     if(remarks.empty())
         remarks = add + ":" + port;
-    alpn = getUrlArg(addition, "alpn");
+    alpn = urlDecode(getUrlArg(addition, "alpn"));
     std::vector<std::string> alpnList;
     if(!alpn.empty())
-        alpnList.push_back(alpn);
+    {
+        auto alpn_parts = split(alpn, ",");
+        for(const auto &part : alpn_parts)
+        {
+            std::string value = trim(part);
+            if(!value.empty())
+                alpnList.push_back(value);
+        }
+    }
     // Extended parameters
     sni = getUrlArg(addition, "sni");
     if(sni.empty())
@@ -4491,7 +4558,7 @@ void explodeStdVMess(std::string vmess, Proxy &node)
     if(!ip_version.empty())
         node.IPVersion = ip_version;
 
-    vmessConstruct(node, V2RAY_DEFAULT_GROUP, remarks, add, port, type, id, aid, net, "auto", path, host, "", tls, sni, alpnList, udp, tfo, scv, tribool(), "", fingerprint, client_fingerprint);
+    vmessConstruct(node, V2RAY_DEFAULT_GROUP, remarks, add, port, type, id, aid, net, "auto", path, host, "", tls, sni, alpnList, udp, tfo, scv, tribool(), "", fingerprint, client_fingerprint, v2ray_http_upgrade);
 }
 
 void explodeShadowrocket(std::string rocket, Proxy &node)
@@ -4656,23 +4723,23 @@ void explodeStdWireguard(std::string wg, Proxy &node)
     }
     if(regGetMatch(wg, R"(^([^@]+)@([^:]+):(\d+)$)", 4, 0, &pubkey, &host, &port) != 0)
         return;
-    // parse optional query parameters
-    privkey = getUrlArg(addition, "private-key");
-    selfip = getUrlArg(addition, "self-ip");
-    selfipv6 = getUrlArg(addition, "self-ip-v6");
-    psk = getUrlArg(addition, "preshared-key");
-    dns = getUrlArg(addition, "dns");
+    // parse optional query parameters (values are percent-encoded per RFC 3986)
+    privkey = urlDecode(getUrlArg(addition, "private-key"));
+    selfip = urlDecode(getUrlArg(addition, "self-ip"));
+    selfipv6 = urlDecode(getUrlArg(addition, "self-ip-v6"));
+    psk = urlDecode(getUrlArg(addition, "preshared-key"));
+    dns = urlDecode(getUrlArg(addition, "dns"));
     mtu = getUrlArg(addition, "mtu");
     keepalive = getUrlArg(addition, "keepalive");
-    allowed_ips = getUrlArg(addition, "allowed-ips");
-    client_id = getUrlArg(addition, "client-id");
-    dialer_proxy = getUrlArg(addition, "dialer-proxy");
+    allowed_ips = urlDecode(getUrlArg(addition, "allowed-ips"));
+    client_id = urlDecode(getUrlArg(addition, "client-id"));
+    dialer_proxy = urlDecode(getUrlArg(addition, "dialer-proxy"));
     std::string udp_str = getUrlArg(addition, "udp");
     if(!udp_str.empty())
         udp = tribool(udp_str == "true" || udp_str == "1");
     string_array dns_arr = split(dns, ",");
-    string_array reserved_arr = split(getUrlArg(addition, "reserved"), ",");
-    string_array peers_arr = split(getUrlArg(addition, "peers"), ",");
+    string_array reserved_arr = split(urlDecode(getUrlArg(addition, "reserved")), ",");
+    string_array peers_arr = split(urlDecode(getUrlArg(addition, "peers")), ",");
     if(!allowed_ips.empty())
         node.AllowedIPs = allowed_ips;
 
@@ -4854,6 +4921,9 @@ void explodeStdHysteria2(std::string hysteria2, Proxy &node)
             return false;
         if(!parse_port_spec(port_spec, primary_port))
             return false;
+        // a plain single port in the authority is just the main port, not a hopping spec
+        if(regMatch(port_spec, R"(^\d+$)"))
+            port_spec.clear();
         return true;
     };
     if(!parse_authority(hysteria2, add, port, ports))
@@ -5050,8 +5120,7 @@ void explodeStdTUIC(std::string TUIC, Proxy &node)
     std::string udp_relay_mode, congestion_controller, max_udp_relay_packet_size, max_open_streams;
     std::string alpn, sni, fast_open, remarks, addition;
     tribool tfo, scv;
-    std::string tuic = TUIC;
-    tuic = tuic.substr(7);
+    TUIC = regReplace(TUIC, "^tuic://", "");
     string_size pos;
     pos = TUIC.rfind("#");
     if(pos != TUIC.npos)
@@ -5491,12 +5560,16 @@ void explodeStdVLESS(std::string vless, Proxy &node)
         }
         if(net == "raw")
             net = "tcp";
-        alpn = getUrlArg(addition, "alpn");
+        alpn = urlDecode(getUrlArg(addition, "alpn"));
         if(!alpn.empty())
         {
             auto alpn_parts = split(alpn, ",");
             for(const auto &part : alpn_parts)
-                alpnList.push_back(trim(part));
+            {
+                std::string value = trim(part);
+                if(!value.empty())
+                    alpnList.push_back(value);
+            }
         }
         // pcs/hpkp pin the server certificate; fp is the uTLS client fingerprint
         fingerprint = getUrlArg(addition, "pcs");
@@ -5561,6 +5634,7 @@ void explodeStdVLESS(std::string vless, Proxy &node)
         {
             case "tcp"_hash:
             case "ws"_hash:
+            case "httpupgrade"_hash:
                 type = getUrlArg(addition, "headerType");
                 path = urlDecode(getUrlArg(addition, "path"));
                 host = urlDecode(getUrlArg(addition, "host"));
@@ -5575,6 +5649,12 @@ void explodeStdVLESS(std::string vless, Proxy &node)
                 {
                     node.V2rayHttpUpgradeFastOpen = tribool(temp_val);
                     v2ray_http_upgrade_fast_open = node.V2rayHttpUpgradeFastOpen;
+                }
+                if(net == "httpupgrade") // v2rayN/sing-box share links: type=httpupgrade
+                {
+                    net = "ws";
+                    node.V2rayHttpUpgrade = tribool(true);
+                    v2ray_http_upgrade = node.V2rayHttpUpgrade;
                 }
                 break;
             case "h2"_hash:
@@ -6101,6 +6181,214 @@ static bool isSurgeCredentialField(const std::string &field)
     return startsWith(value, "username=") || startsWith(value, "password=");
 }
 
+// Apply one xhttp option key to the node; accepts both the surge and the loon spellings.
+// xhttp-mode/path/host stay with the caller since they feed the construct parameters.
+// Host headers update the caller's host when it is not set explicitly.
+static bool applyXhttpExtraOption(const std::string &key, const std::string &value, Proxy &node, std::string &host)
+{
+    switch(hash_(key))
+    {
+    case "xhttp-padding-bytes"_hash:
+        node.XHTTPXPaddingBytes = value;
+        return true;
+    case "xhttp-padding-obfs"_hash:
+    case "xhttp-padding-obfs-mode"_hash:
+        node.XHTTPXPaddingObfsMode = tribool(value);
+        return true;
+    case "xhttp-padding-key"_hash:
+        node.XHTTPXPaddingKey = value;
+        return true;
+    case "xhttp-padding-header"_hash:
+        node.XHTTPXPaddingHeader = value;
+        return true;
+    case "xhttp-padding-placement"_hash:
+        node.XHTTPXPaddingPlacement = value;
+        return true;
+    case "xhttp-padding-method"_hash:
+        node.XHTTPXPaddingMethod = value;
+        return true;
+    case "xhttp-uplink-method"_hash:
+        node.XHTTPUplinkHTTPMethod = value;
+        return true;
+    case "xhttp-min-posts-interval"_hash:
+    case "xhttp-min-post-interval-ms"_hash:
+        node.XHTTPScMinPostsIntervalMs = value;
+        return true;
+    case "xhttp-max-each-post-bytes"_hash:
+    case "xhttp-max-post-bytes"_hash:
+        node.XHTTPScMaxEachPostBytes = value;
+        return true;
+    case "xhttp-uplink-data-placement"_hash:
+        node.XHTTPUplinkDataPlacement = value;
+        return true;
+    case "xhttp-uplink-data-key"_hash:
+        node.XHTTPUplinkDataKey = value;
+        return true;
+    case "xhttp-uplink-chunk-size"_hash:
+        node.XHTTPUplinkChunkSize = value;
+        return true;
+    case "xhttp-no-grpc-header"_hash:
+        node.XHTTPNoGRPCHeader = tribool(value);
+        return true;
+    case "xhttp-session-placement"_hash:
+    case "xhttp-session-id-placement"_hash:
+        node.XHTTPSessionPlacement = value;
+        return true;
+    case "xhttp-session-key"_hash:
+    case "xhttp-session-id-key"_hash:
+        node.XHTTPSessionKey = value;
+        return true;
+    case "xhttp-session-table"_hash:
+    case "xhttp-session-id-table"_hash:
+        node.XHTTPSessionTable = value;
+        return true;
+    case "xhttp-session-length"_hash:
+    case "xhttp-session-id-length"_hash:
+        node.XHTTPSessionLength = value;
+        return true;
+    case "xhttp-seq-placement"_hash:
+        node.XHTTPSeqPlacement = value;
+        return true;
+    case "xhttp-seq-key"_hash:
+        node.XHTTPSeqKey = value;
+        return true;
+    case "xhttp-xmux-max-concurrency"_hash:
+        node.XHTTPReuseMaxConcurrency = value;
+        return true;
+    case "xhttp-xmux-max-connections"_hash:
+        node.XHTTPReuseMaxConnections = value;
+        return true;
+    case "xhttp-xmux-max-reuse-times"_hash:
+        node.XHTTPReuseCMaxReuseTimes = value;
+        return true;
+    case "xhttp-xmux-max-request-times"_hash:
+        node.XHTTPReuseHMaxRequestTimes = value;
+        return true;
+    case "xhttp-xmux-max-reusable-secs"_hash:
+        node.XHTTPReuseHMaxReusableSecs = value;
+        return true;
+    case "xhttp-xmux-keep-alive"_hash:
+        node.XHTTPReuseHKeepAlivePeriod = to_int(value);
+        return true;
+    case "xhttp-headers"_hash: // "Name:Value|Name:Value"
+    case "xhttp-header"_hash: // loon: "Name: Value", repeatable
+    {
+        for(const auto &item : (key == "xhttp-header" ? std::vector<std::string>{value} : split(value, "|")))
+        {
+            const std::string entry = trim(item);
+            const auto pos = entry.find(':');
+            if(pos == std::string::npos)
+                continue;
+            const std::string name = trim(entry.substr(0, pos)), header_value = trim(entry.substr(pos + 1));
+            if(name.empty())
+                continue;
+            if(toLower(name) == "host")
+            {
+                if(host.empty())
+                    host = header_value;
+                continue;
+            }
+            if(!node.XHTTPHeaders.empty())
+                node.XHTTPHeaders += ";";
+            node.XHTTPHeaders += urlEncode(name) + "=" + urlEncode(header_value);
+        }
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+// Loon generic parameter table (server-dns/ip-mode/block-quic/tls-profile/...) shared by all protocols.
+// Applied after the per-type construct so the values are not overwritten by construct parameters.
+static void applyLoonExtraOptions(Proxy &node, const std::vector<std::string> &configs)
+{
+    for(const auto &item : configs)
+    {
+        const auto vArray = splitKeyValue(trim(item), "=");
+        if(vArray.size() != 2)
+            continue;
+        const std::string key = toLower(trim(vArray[0]));
+        const std::string value = trimQuote(trim(vArray[1]));
+        switch(hash_(key))
+        {
+        case "block-quic"_hash:
+            node.AnyTLSBlockQUIC = value;
+            break;
+        case "ip-mode"_hash:
+            node.IPVersion = value;
+            break;
+        case "server-dns"_hash:
+            // WireGuard's DnsServers hold tunnel DNS (dns=/dnsv6=); the Snell case already collected the value
+            if(!node.DnsServers.empty() || node.Type == ProxyType::WireGuard)
+                break;
+            for(const auto &y : split(value, ","))
+            {
+                const std::string trimmed = trim(y);
+                if(!trimmed.empty())
+                    node.DnsServers.emplace_back(trimmed);
+            }
+            break;
+        case "tls-profile"_hash:
+            node.ClientFingerprint = value;
+            break;
+        case "client-fingerprint"_hash:
+            node.ClientFingerprint = value;
+            break;
+        case "server-cert-verify-name"_hash:
+            node.NameCertVerify = value;
+            break;
+        case "always-use-connect"_hash:
+            node.AlwaysUseConnect = value;
+            break;
+        case "udp-over-tcp"_hash:
+            // QX supports true/sp.v1/sp.v2 for shadowsocks; keep the version instead of letting the generic tribool parse drop it
+            if(value == "sp.v1")
+            {
+                node.UDPoverTCP = true;
+                node.UDPOverTCPVersion = 1;
+            }
+            else if(value == "sp.v2")
+            {
+                node.UDPoverTCP = true;
+                node.UDPOverTCPVersion = 2;
+            }
+            else
+                node.UDPoverTCP = value;
+            break;
+        case "shadow-tls-password"_hash:
+            node.ObfsPassword = value;
+            break;
+        case "shadow-tls-version"_hash:
+            node.ObfsVersion = to_int(value);
+            break;
+        case "shadow-tls-sni"_hash:
+            node.Host = value;
+            break;
+        case "udp-port"_hash:
+            node.UDPPort = to_int(value);
+            break;
+        case "max-stream-count"_hash:
+            node.MaxStreams = to_int(value);
+            break;
+        case "ech-config"_hash:
+            node.EchConfig = value;
+            break;
+        case "idle-session-timeout"_hash:
+            node.IdleSessionTimeout = to_int(value);
+            break;
+        case "public-key"_hash: // REALITY keys shared by anytls/vmess/vless; per-type cases may store the same values earlier
+            node.PublicKey = value;
+            break;
+        case "short-id"_hash:
+            node.ShortID = value;
+            break;
+        default:
+            break;
+        }
+    }
+}
+
 // Parse "name = type, server, port, ..." profiles in either the Surge or the Loon dialect:
 // Surge writes the credential as username=/password=, Loon puts a bare credential in that slot (and a credential may contain '='),
 // while the parameter vocabularies of the two overlap, so every type below accepts both spellings. QX-style lines ride in the default case.
@@ -6119,8 +6407,12 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
     ini.allow_dup_section_titles = true;
     ini.set_isolated_items_section("Proxy");
     ini.add_direct_save_section("Proxy");
+    // Quantumult X full configs keep the local servers in [server_local]; treat that section as the Proxy list.
+    // The official sample.conf also mentions [server_local] inside comment lines, so replace every occurrence.
+    if(regFind(content, R"((?i)\[server_local\])"))
+        content = regReplace(content, R"((?i)\[server_local\])", "[Proxy]");
     if(content.find("[Proxy]") != content.npos)
-        content = regReplace(content, R"(^[\S\s]*?\[)", "[", false);
+        content = regReplace(content, R"(^[\S\s]*?^\[)", "[", false);
     ini.parse(content);
     if(!ini.section_exist("Proxy"))
         return false;
@@ -6147,7 +6439,7 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
         std::string itemName, itemVal, config;
         std::vector<std::string> configs, vArray, headers, header;
         std::vector<std::string> alpn_list;
-        tribool udp, tfo, scv, tls13, reuse;
+        tribool udp, tfo, scv, tls13, reuse, v2ray_http_upgrade;
         std::string underlying_proxy, clientFingerprint;
         size_t option_start = 3;
         Proxy node;
@@ -6157,9 +6449,14 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
         */
         regGetMatch(x.second, proxystr, 3, 0, &remarks, &config);
         configs = splitLoonConfig(config);
-        if(configs.size() < 3)
+        if(configs.empty())
             continue;
-        switch(hash_(configs[0]))
+        // loon writes type names such as "VMess"/"Snell", surge uses lowercase
+        const std::string line_type = toLower(trim(configs[0]));
+        // tailscale lines carry options only ("tailscale,hostname=..."), all other types need server/port
+        if(configs.size() < 3 && !(configs.size() == 2 && line_type == "tailscale"))
+            continue;
+        switch(hash_(line_type))
         {
         case "direct"_hash:
         case "reject"_hash:
@@ -6368,7 +6665,7 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
             if(port == "0")
                 continue;
             {
-                bool over_tls = hash_(configs[0]) == "socks5-tls"_hash;
+                bool over_tls = line_type == "socks5-tls";
                 option_start = 3;
                 if(configs.size() > 3 && configs[3].find('=') == std::string::npos)
                 {
@@ -6468,8 +6765,20 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 case "ws"_hash:
                     net = itemVal == "true" ? "ws" : "tcp";
                     break;
+                case "ws-http-upgrade"_hash:
+                    v2ray_http_upgrade = itemVal;
+                    break;
                 case "transport"_hash:
                     net = itemVal.empty() ? "tcp" : itemVal;
+                    break;
+                case "xhttp-mode"_hash:
+                    node.GRPCMode = itemVal;
+                    break;
+                case "public-key"_hash:
+                    node.PublicKey = itemVal;
+                    break;
+                case "short-id"_hash:
+                    node.ShortID = itemVal;
                     break;
                 case "tls"_hash:
                     tls = itemVal == "true" ? "tls" : "";
@@ -6541,21 +6850,24 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                     underlying_proxy = itemVal;
                     break;
                 default:
+                    if(applyXhttpExtraOption(itemName, itemVal, node, host))
+                        break;
                     continue;
                 }
             }
             if(!tls_pubkey_sha256.empty())
                 node.TLSPubkeySha256 = tls_pubkey_sha256;
 
-            vmessConstruct(node, V2RAY_DEFAULT_GROUP, remarks, server, port, "", id, aead, net, method, path, host, edge, tls, sni, alpn_list, udp, tfo, scv, tls13, underlying_proxy, fingerprint, clientFingerprint);
+            vmessConstruct(node, V2RAY_DEFAULT_GROUP, remarks, server, port, "", id, aead, net, method, path, host, edge, tls, sni, alpn_list, udp, tfo, scv, tls13, underlying_proxy, fingerprint, clientFingerprint, v2ray_http_upgrade);
             break;
         case "http"_hash: // http proxy (surge/loon)
         case "https"_hash: // surfboard style https proxy
+        case "h2-connect"_hash: // surge http/2 connect proxy (mac 6.6.0+)
             server = trim(configs[1]);
             port = trim(configs[2]);
             if(port == "0")
                 continue;
-            tls = hash_(configs[0]) == "https"_hash ? "tls" : "";
+            tls = (line_type == "https" || line_type == "h2-connect") ? "tls" : "";
             option_start = 3;
             if(configs.size() > 3 && configs[3].find('=') == std::string::npos)
             {
@@ -6613,6 +6925,24 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 case "underlying-proxy"_hash:
                     underlying_proxy = itemVal;
                     break;
+                case "headers"_hash:
+                    node.CustomHeaders = itemVal;
+                    break;
+                case "max-streams"_hash:
+                    node.MaxStreams = to_int(itemVal);
+                    break;
+                case "always-use-connect"_hash:
+                    node.AlwaysUseConnect = itemVal;
+                    break;
+                case "client-fingerprint"_hash:
+                    node.ClientFingerprint = itemVal;
+                    break;
+                case "server-cert-verify-name"_hash:
+                    node.NameCertVerify = itemVal;
+                    break;
+                case "alpn"_hash:
+                    node.AlpnList = parseLoonAlpn(itemVal);
+                    break;
                 default:
                     continue;
                 }
@@ -6621,6 +6951,8 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 node.TLSPubkeySha256 = tls_pubkey_sha256;
 
             httpConstruct(node, HTTP_DEFAULT_GROUP, remarks, server, port, username, password, tls == "tls", tfo, scv, tribool(), underlying_proxy, "", fingerprint, "", "", sni, udp);
+            if(line_type == "h2-connect")
+                node.Type = ProxyType::H2Connect;
             break;
         case "trojan"_hash: // surge/loon style trojan proxy
             server = trim(configs[1]);
@@ -6648,14 +6980,18 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                     break;
                 case "sni"_hash:
                 case "tls-name"_hash:
-                    host = itemVal;
                     sni = itemVal;
+                    if(host.empty())
+                        host = itemVal;
                     break;
                 case "transport"_hash:
                     net = itemVal.empty() ? "tcp" : itemVal;
                     break;
                 case "ws"_hash:
                     net = itemVal == "true" ? "ws" : "tcp";
+                    break;
+                case "ws-http-upgrade"_hash:
+                    v2ray_http_upgrade = itemVal;
                     break;
                 case "ws-path"_hash:
                 case "path"_hash:
@@ -6704,10 +7040,21 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 case "alpn"_hash:
                     alpn_list = parseLoonAlpn(itemVal);
                     break;
+                case "xhttp-mode"_hash:
+                    node.GRPCMode = itemVal;
+                    break;
+                case "public-key"_hash:
+                    node.PublicKey = itemVal;
+                    break;
+                case "short-id"_hash:
+                    node.ShortID = itemVal;
+                    break;
                 case "underlying-proxy"_hash:
                     underlying_proxy = itemVal;
                     break;
                 default:
+                    if(applyXhttpExtraOption(itemName, itemVal, node, host))
+                        break;
                     continue;
                 }
             }
@@ -6716,26 +7063,38 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
             if(!tls_pubkey_sha256.empty())
                 node.TLSPubkeySha256 = tls_pubkey_sha256;
 
-            trojanConstruct(node, TROJAN_DEFAULT_GROUP, remarks, server, port, password, net, host, path, clientFingerprint, sni, alpn_list, true, udp, tfo, scv, tls13, underlying_proxy);
+            trojanConstruct(node, TROJAN_DEFAULT_GROUP, remarks, server, port, password, net, host, path, clientFingerprint, sni, alpn_list, true, udp, tfo, scv, tls13, underlying_proxy, v2ray_http_upgrade);
             break;
         case "snell"_hash:
             server = trim(configs[1]);
             port = trim(configs[2]);
             if(port == "0")
                 continue;
-            for(i = 3; i < configs.size(); i++)
+            option_start = 3;
+            if(configs.size() > 3)
+            {
+                // Loon places the PSK in the 4th field (bare or psk=...); Surge writes psk=...
+                const std::string slot = toLower(trimQuote(trim(configs[3])));
+                if(!startsWith(slot, "psk="))
+                {
+                    password = trimQuote(trim(configs[3]));
+                    option_start = 4;
+                }
+            }
+            for(i = option_start; i < configs.size(); i++)
             {
                 vArray = splitKeyValue(configs[i], "=");
                 if(vArray.size() != 2)
                     continue;
-                itemName = trim(vArray[0]);
-                itemVal = trim(vArray[1]);
+                itemName = toLower(trim(vArray[0]));
+                itemVal = trimQuote(trim(vArray[1]));
                 switch(hash_(itemName))
                 {
                 case "psk"_hash:
                     password = itemVal;
                     break;
                 case "obfs"_hash:
+                case "obfs-name"_hash:
                     plugin = itemVal;
                     break;
                 case "obfs-host"_hash:
@@ -6745,12 +7104,14 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                     path = itemVal;
                     break;
                 case "udp-relay"_hash:
+                case "udp"_hash:
                     udp = itemVal;
                     break;
                 case "udp-port"_hash:
                     node.UDPPort = to_int(itemVal);
                     break;
                 case "tfo"_hash:
+                case "fast-open"_hash:
                     tfo = itemVal;
                     break;
                 case "skip-cert-verify"_hash:
@@ -6766,6 +7127,23 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 case "mode"_hash: // snell v6
                     node.SnellMode = itemVal;
                     break;
+                case "block-quic"_hash:
+                    node.AnyTLSBlockQUIC = itemVal;
+                    break;
+                case "ip-mode"_hash:
+                    node.IPVersion = itemVal;
+                    break;
+                case "server-dns"_hash:
+                {
+                    const std::string servers = trimQuote(itemVal);
+                    for(const auto &y : split(servers, ","))
+                    {
+                        const auto trimmed = trim(y);
+                        if(!trimmed.empty())
+                            dns_servers.emplace_back(trimmed);
+                    }
+                    break;
+                }
                 case "shadow-tls-password"_hash:
                     node.ObfsPassword = itemVal;
                     if(plugin.empty())
@@ -6786,6 +7164,8 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
             }
             if(plugin == "http" && !path.empty())
                 node.Path = path;
+            if(!dns_servers.empty())
+                node.DnsServers = dns_servers;
 
             snellConstruct(node, SNELL_DEFAULT_GROUP, remarks, server, port, password, plugin, host, to_int(version, 0), udp, tfo, scv, underlying_proxy);
             break;
@@ -6932,6 +7312,64 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
             if(!peer.empty())
                 parsePeers(node, peer);
             break;
+        case "tailscale"_hash: // loon: "name = tailscale, key=value, ..." (no server/port slot)
+            node.Type = ProxyType::Tailscale;
+            node.Group = TAILSCALE_DEFAULT_GROUP;
+            node.Remark = remarks;
+            for(i = 1; i < configs.size(); i++)
+            {
+                vArray = splitKeyValue(trim(configs[i]), "=");
+                if(vArray.size() != 2)
+                    continue;
+                itemName = toLower(trim(vArray[0]));
+                itemVal = trimQuote(trim(vArray[1]));
+                switch(hash_(itemName))
+                {
+                case "auth-key"_hash:
+                    node.TailscaleAuthKey = itemVal;
+                    break;
+                case "control-url"_hash:
+                    node.TailscaleControlURL = itemVal;
+                    break;
+                case "hostname"_hash:
+                    node.Hostname = itemVal;
+                    break;
+                case "exit-node"_hash:
+                    node.TailscaleExitNode = itemVal;
+                    break;
+                case "accept-routes"_hash:
+                    node.TailscaleAcceptRoutes = itemVal;
+                    break;
+                case "accept-dns"_hash:
+                    node.TailscaleAcceptDNS = itemVal;
+                    break;
+                case "magic-dns"_hash:
+                    node.TailscaleMagicDNS = itemVal;
+                    break;
+                case "allow-inbound"_hash:
+                    node.TailscaleAllowInbound = itemVal;
+                    break;
+                case "advertise-exit-node"_hash:
+                    node.TailscaleAdvertiseExitNode = itemVal;
+                    break;
+                case "exit-fake-ip"_hash:
+                    node.TailscaleExitFakeIP = itemVal;
+                    break;
+                case "path-mode"_hash:
+                    node.TailscalePathMode = itemVal;
+                    break;
+                case "mtu"_hash:
+                    node.Mtu = to_int(itemVal);
+                    break;
+                case "udp"_hash:
+                case "udp-relay"_hash:
+                    node.UDP = itemVal;
+                    break;
+                default:
+                    break; // generic keys (block-quic/ip-mode/server-dns/...) land in applyLoonExtraOptions
+                }
+            }
+            break;
         case "anytls"_hash:
             server = trim(configs[1]);
             port = trim(configs[2]);
@@ -7054,7 +7492,11 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 case "ports"_hash:
                     ports = itemVal;
                     break;
+                case "server-ports"_hash: // loon, colon ranges like "20000:20100"
+                    ports = replaceAllDistinct(trimQuote(itemVal), ":", "-");
+                    break;
                 case "port-hopping-interval"_hash:
+                case "hop-interval"_hash: // loon
                     hop_interval = itemVal;
                     break;
                 case "sni"_hash:
@@ -7068,6 +7510,9 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                     break;
                 case "tls-pubkey-sha256"_hash:
                     tls_pubkey_sha256 = itemVal;
+                    break;
+                case "alpn"_hash:
+                    alpn_list = parseLoonAlpn(itemVal);
                     break;
                 case "udp-relay"_hash:
                 case "udp"_hash:
@@ -7103,7 +7548,7 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
             if(!tls_pubkey_sha256.empty())
                 node.TLSPubkeySha256 = tls_pubkey_sha256;
 
-            hysteria2Construct(node, HYSTERIA2_DEFAULT_GROUP, remarks, server, port, ports, up, down, password, "", obfs, obfs_password, sni, fingerprint, "", "", "", hop_interval, "", "", "", "", "", "", udp, tfo, scv, underlying_proxy);
+            hysteria2Construct(node, HYSTERIA2_DEFAULT_GROUP, remarks, server, port, ports, up, down, password, "", obfs, obfs_password, sni, fingerprint, "", "", "", hop_interval, "", "", "", "", "", "", udp, tfo, scv, underlying_proxy, alpn_list);
             break;
         case "tuic-v5"_hash:
         case "tuic"_hash:
@@ -7208,6 +7653,9 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                     if(itemVal == "true")
                         net = "ws";
                     break;
+                case "ws-http-upgrade"_hash:
+                    v2ray_http_upgrade = itemVal;
+                    break;
                 case "ws-path"_hash:
                 case "path"_hash:
                     path = itemVal;
@@ -7260,101 +7708,6 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 case "xhttp-mode"_hash:
                     mode = itemVal;
                     break;
-                case "xhttp-headers"_hash:
-                    headers = split(itemVal, "|");
-                    for(auto &y : headers)
-                    {
-                        header = splitKeyValue(trim(y), ":");
-                        if(header.size() != 2)
-                            continue;
-                        else if(regMatch(header[0], "(?i)host"))
-                        {
-                            if(host.empty())
-                                host = trim(header[1]);
-                        }
-                        else
-                        {
-                            if(!encoded_headers.empty())
-                                encoded_headers += ";";
-                            encoded_headers += urlEncode(trim(header[0])) + "=" + urlEncode(trim(header[1]));
-                        }
-                    }
-                    break;
-                case "xhttp-padding-bytes"_hash:
-                    node.XHTTPXPaddingBytes = itemVal;
-                    break;
-                case "xhttp-padding-obfs"_hash:
-                    node.XHTTPXPaddingObfsMode = tribool(itemVal);
-                    break;
-                case "xhttp-padding-key"_hash:
-                    node.XHTTPXPaddingKey = itemVal;
-                    break;
-                case "xhttp-padding-header"_hash:
-                    node.XHTTPXPaddingHeader = itemVal;
-                    break;
-                case "xhttp-padding-placement"_hash:
-                    node.XHTTPXPaddingPlacement = itemVal;
-                    break;
-                case "xhttp-padding-method"_hash:
-                    node.XHTTPXPaddingMethod = itemVal;
-                    break;
-                case "xhttp-uplink-method"_hash:
-                    node.XHTTPUplinkHTTPMethod = itemVal;
-                    break;
-                case "xhttp-session-placement"_hash:
-                    node.XHTTPSessionPlacement = itemVal;
-                    break;
-                case "xhttp-session-key"_hash:
-                    node.XHTTPSessionKey = itemVal;
-                    break;
-                case "xhttp-session-table"_hash:
-                    node.XHTTPSessionTable = itemVal;
-                    break;
-                case "xhttp-session-length"_hash:
-                    node.XHTTPSessionLength = itemVal;
-                    break;
-                case "xhttp-seq-placement"_hash:
-                    node.XHTTPSeqPlacement = itemVal;
-                    break;
-                case "xhttp-seq-key"_hash:
-                    node.XHTTPSeqKey = itemVal;
-                    break;
-                case "xhttp-uplink-data-placement"_hash:
-                    node.XHTTPUplinkDataPlacement = itemVal;
-                    break;
-                case "xhttp-uplink-data-key"_hash:
-                    node.XHTTPUplinkDataKey = itemVal;
-                    break;
-                case "xhttp-uplink-chunk-size"_hash:
-                    node.XHTTPUplinkChunkSize = itemVal;
-                    break;
-                case "xhttp-no-grpc-header"_hash:
-                    node.XHTTPNoGRPCHeader = tribool(itemVal);
-                    break;
-                case "xhttp-max-each-post-bytes"_hash:
-                    node.XHTTPScMaxEachPostBytes = itemVal;
-                    break;
-                case "xhttp-min-posts-interval"_hash:
-                    node.XHTTPScMinPostsIntervalMs = itemVal;
-                    break;
-                case "xhttp-xmux-max-concurrency"_hash:
-                    node.XHTTPReuseMaxConcurrency = itemVal;
-                    break;
-                case "xhttp-xmux-max-connections"_hash:
-                    node.XHTTPReuseMaxConnections = itemVal;
-                    break;
-                case "xhttp-xmux-max-reuse-times"_hash:
-                    node.XHTTPReuseCMaxReuseTimes = itemVal;
-                    break;
-                case "xhttp-xmux-max-request-times"_hash:
-                    node.XHTTPReuseHMaxRequestTimes = itemVal;
-                    break;
-                case "xhttp-xmux-max-reusable-secs"_hash:
-                    node.XHTTPReuseHMaxReusableSecs = itemVal;
-                    break;
-                case "xhttp-xmux-keep-alive"_hash:
-                    node.XHTTPReuseHKeepAlivePeriod = to_int(itemVal);
-                    break;
                 case "sni"_hash:
                 case "tls-name"_hash:
                     sni = itemVal;
@@ -7392,6 +7745,8 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                     underlying_proxy = itemVal;
                     break;
                 default:
+                    if(applyXhttpExtraOption(itemName, itemVal, node, host))
+                        break;
                     continue;
                 }
             }
@@ -7401,16 +7756,11 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
             if(!tls_pubkey_sha256.empty())
                 node.TLSPubkeySha256 = tls_pubkey_sha256;
 
-            vlessConstruct(node, VLESS_DEFAULT_GROUP, remarks, server, port, "", uuid, net, "", flow, mode, path, host, edge, tls, public_key, shortid, fingerprint, sni, alpn_list, "", encryption, udp, tfo, scv, tls13, underlying_proxy);
+            vlessConstruct(node, VLESS_DEFAULT_GROUP, remarks, server, port, "", uuid, net, "", flow, mode, path, host, edge, tls, public_key, shortid, fingerprint, sni, alpn_list, "", encryption, udp, tfo, scv, tls13, underlying_proxy, v2ray_http_upgrade);
             if(!name_cert_verify.empty())
                 node.NameCertVerify = name_cert_verify;
             if(!encoded_headers.empty())
-            {
-                if(net == "xhttp")
-                    node.XHTTPHeaders = encoded_headers;
-                else
-                    node.WsHeadersMap = encoded_headers;
-            }
+                node.WsHeadersMap = encoded_headers;
             break;
         default:
             switch (hash_(remarks))
@@ -7492,9 +7842,6 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                     case "tls-alpn"_hash:
                         alpn_list = hexToAlpnList(itemVal);
                         break;
-                    case "udp-over-tcp"_hash:
-                        // stored for future use; QX supports true/sp.v1/sp.v2
-                        break;
                     case "reality-base64-pubkey"_hash:
                         public_key = itemVal;
                         break;
@@ -7534,7 +7881,9 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
                 }
                 else
                 {
-                    ssConstruct(node, SS_DEFAULT_GROUP, remarks, server, port, password, method, plugin, pluginopts, udp, tfo, scv, tls13, underlying_proxy);
+                    ssConstruct(node, SS_DEFAULT_GROUP, remarks, server, port, password, method, plugin, pluginopts, udp, tfo, scv, tribool(), underlying_proxy);
+                    if(!tls13.is_undef())
+                        node.TLS13 = tls13;
                 }
                 if(!public_key.empty())
                     node.PublicKey = public_key;
@@ -8174,12 +8523,97 @@ bool explodeNamedConfig(std::string content, std::vector<Proxy> &nodes)
 
                 anyTLSConstruct(node, ANYTLS_DEFAULT_GROUP, remarks, server, port, password, sni, alpn_list, mod_url, "", "", "", tfo, scv, tls13, underlying_proxy, "", "", reuse, udp);
                 break;
+            case "mieru"_hash: // quantumult x style mieru link
+                server = trim(configs[0].substr(0, configs[0].rfind(':')));
+                port = trim(configs[0].substr(configs[0].rfind(':') + 1));
+                if(port == "0")
+                    continue;
+                for(i = 1; i < configs.size(); i++)
+                {
+                    vArray = splitKeyValue(trim(configs[i]), "=");
+                    if(vArray.size() != 2)
+                        continue;
+                    itemName = trim(vArray[0]);
+                    itemVal = trim(vArray[1]);
+                    switch(hash_(itemName))
+                    {
+                    case "username"_hash:
+                        username = itemVal;
+                        break;
+                    case "password"_hash:
+                        password = itemVal;
+                        break;
+                    case "tag"_hash:
+                        remarks = itemVal;
+                        break;
+                    case "over-tls"_hash:
+                        if(itemVal == "true")
+                            tls = "tls";
+                        break;
+                    case "tls-host"_hash:
+                        sni = itemVal;
+                        break;
+                    case "tls-verification"_hash:
+                        scv = itemVal == "false";
+                        break;
+                    case "tls13"_hash:
+                        tls13 = itemVal;
+                        break;
+                    case "fast-open"_hash:
+                        tfo = itemVal;
+                        break;
+                    case "udp-relay"_hash:
+                        udp = itemVal;
+                        break;
+                    case "reality-base64-pubkey"_hash:
+                        public_key = itemVal;
+                        break;
+                    case "reality-hex-shortid"_hash:
+                        shortid = itemVal;
+                        break;
+                    case "tls-cert-sha256"_hash:
+                        fingerprint = itemVal;
+                        break;
+                    case "tls-pubkey-sha256"_hash:
+                        mod_md5 = itemVal;
+                        break;
+                    case "tls-alpn"_hash:
+                        alpn_list = hexToAlpnList(itemVal);
+                        break;
+                    case "underlying-proxy"_hash:
+                        underlying_proxy = itemVal;
+                        break;
+                    default:
+                        continue;
+                    }
+                }
+                if(remarks.empty())
+                    remarks = server + ":" + port;
+                mieruConstruct(node, MIERU_DEFAULT_GROUP, remarks, port, password, server, "", username, "", "", udp, tfo, scv, tls13, underlying_proxy, "", "", "");
+                if(tls.empty() && !public_key.empty())
+                    tls = "reality";
+                if(tls == "tls" || tls == "reality")
+                    node.TLSSecure = true;
+                if(!sni.empty())
+                    node.SNI = sni;
+                if(!public_key.empty())
+                    node.PublicKey = public_key;
+                if(!shortid.empty())
+                    node.ShortID = shortid;
+                if(!fingerprint.empty())
+                    node.Fingerprint = fingerprint;
+                if(!mod_md5.empty())
+                    node.TLSPubkeySha256 = mod_md5;
+                if(!alpn_list.empty())
+                    node.AlpnList = alpn_list;
+                break;
             default:
                 continue;
             }
             break;
         }
 
+        applyLoonExtraOptions(node, configs);
         node.Id = index;
         nodes.emplace_back(std::move(node));
         index++;
@@ -8761,7 +9195,7 @@ void explodeSub(std::string sub, std::vector<Proxy> &nodes)
     if(!processed)
     {
         sub = urlSafeBase64Decode(sub);
-        if(regFind(sub, "(?i)(vmess|shadowsocks|shadowsocksr|http|https|trojan|vless|hysteria2|wireguard|socks5|snell|anytls)\\s*?="))
+        if(regFind(sub, "(?i)(vmess|shadowsocks|shadowsocksr|http|https|trojan|vless|hysteria2|wireguard|socks5|snell|anytls|mieru)\\s*?="))
         {
             if(explodeNamedConfig(sub, nodes))
                 return;
