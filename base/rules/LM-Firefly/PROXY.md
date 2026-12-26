@@ -656,6 +656,34 @@
 
   - ## Golang
 
+  - ## DeepMind
+
+  - ## Gemma
+
+  - ## Google AI Studio
+
+  - ## Gemini web & mobile apps (ex-Bard)
+
+  - ## Gemini in Google Workspace apps (Gmail, Docs, Drive side panel)
+
+  - ## Google Search AI Mode
+
+  - ## Gemini Code Assist
+
+  - ## Gemini in Android Studio
+
+  - ## Antigravity
+
+  - ## Jules
+
+  - ## NotebookLM
+
+  - ## Google Labs & Flow
+
+  - ## Opal
+
+  - ## Stitch
+
   - ## google-ads
 
   - ## google-registry
@@ -700,4 +728,4 @@
 
   - ## All .グーグル domains
 
-  - ## Others
+  - ## Google-Others
