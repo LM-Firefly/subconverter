@@ -835,6 +835,33 @@ void naiveConstruct(Proxy &node, const std::string &group, const std::string &re
     node.NaiveTunnelTimeout = tunnel_timeout;
 }
 
+void tsubasaConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &password, tribool udp, tribool tfo, tribool scv, const std::string &underlying_proxy)
+{
+    // mihomo enables UDP for tsubasa outbounds by default
+    commonConstruct(node, ProxyType::Tsubasa, group, remarks, server, port, udp.is_undef() ? tribool(true) : udp, tfo, scv, tribool(), underlying_proxy);
+    node.Password = password;
+}
+
+// mirrors mihomo converter.go (cbfc624): a tsubasa link only carries
+// plain port numbers; parse without std::atoi, whose overflow wrap could
+// admit values outside 1..65535 (mihomo uses ParseUint with bitSize 16)
+static bool tsubasaParseLinkPort(const std::string &item, int &value_out)
+{
+    if(item.empty() || item.find_first_not_of("0123456789") != std::string::npos)
+        return false;
+    long value = 0;
+    for(char c : item)
+    {
+        value = value * 10 + (c - '0');
+        if(value > 65535)
+            return false;
+    }
+    if(value < 1)
+        return false;
+    value_out = static_cast<int>(value);
+    return true;
+}
+
 void anyTLSConstruct(
     Proxy &node,
     const std::string &group,
@@ -1779,6 +1806,12 @@ void explodeNaive(std::string naive, Proxy &node)
         explodeStdNaive(naive, node);
 }
 
+void explodeTsubasa(std::string tsubasa, Proxy &node)
+{
+    if(startsWith(tsubasa, "tsubasa://"))
+        explodeStdTsubasa(tsubasa, node);
+}
+
 void explodeQuan(const std::string &quan, Proxy &node)
 {
     std::string strTemp, itemName, itemVal;
@@ -2033,8 +2066,14 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
             singleproxy["underlying-proxy"] >>= underlying_proxy;
         singleproxy["port-range"] >>= ports;
         if((port.empty() || port == "0") && ports.empty())
-            if(proxytype != "tailscale" && proxytype != "zerotier")
+        {
+            // mihomo cbfc624: tsubasa may omit port when a ports list is given
+            bool tsubasa_ports_only = proxytype == "tsubasa" &&
+                                      singleproxy["ports"].IsDefined() &&
+                                      !safe_as<std::string>(singleproxy["ports"]).empty();
+            if(proxytype != "tailscale" && proxytype != "zerotier" && !tsubasa_ports_only)
                 continue;
+        }
         udp = safe_as<std::string>(singleproxy["udp"]);
         tfo = safe_as<std::string>(singleproxy["fast-open"]);
         if(tfo.is_undef())
@@ -4186,6 +4225,125 @@ void explodeClash(Node yamlnode, std::vector<Proxy> &nodes)
             if(!mptcp.is_undef())
                 node.MPTCP = mptcp;
             break;
+        case "tsubasa"_hash:
+            group = TSUBASA_DEFAULT_GROUP;
+            singleproxy["password"] >>= password;
+            if(singleproxy["ports"].IsDefined())
+                singleproxy["ports"] >>= node.TsubasaPorts;
+            if(!node.TsubasaPorts.empty())
+            {
+                // mihomo always takes ports[0] as the effective port (cbfc624);
+                // NewUnsignedRanges normalizes ',' to '/' before splitting
+                std::string first = node.TsubasaPorts;
+                string_size cut = first.find_first_of(",-/");
+                if(cut != first.npos)
+                    first = first.substr(0, cut);
+                first = trim(first);
+                int first_port = 0;
+                if(tsubasaParseLinkPort(first, first_port))
+                    port = std::to_string(first_port);
+            }
+            tsubasaConstruct(node, group, ps, server, port, password, udp, tfo, scv, underlying_proxy);
+            if(singleproxy["servers"].IsDefined() && singleproxy["servers"].IsSequence())
+            {
+                for(const auto &v : singleproxy["servers"])
+                    node.TsubasaServers.push_back(safe_as<std::string>(v));
+            }
+            if(singleproxy["also"].IsDefined() && singleproxy["also"].IsSequence())
+            {
+                for(const auto &v : singleproxy["also"])
+                    node.TsubasaAlso.push_back(safe_as<std::string>(v));
+            }
+            if(singleproxy["calibrate-sizes"].IsDefined() && singleproxy["calibrate-sizes"].IsSequence())
+            {
+                for(const auto &v : singleproxy["calibrate-sizes"])
+                    node.TsubasaCalibrateSizes.push_back(safe_as<std::string>(v));
+            }
+            if(singleproxy["keepalive"].IsDefined())
+                singleproxy["keepalive"] >>= node.TsubasaKeepAlive;
+            if(singleproxy["hop"].IsDefined())
+                singleproxy["hop"] >>= node.TsubasaHop;
+            if(singleproxy["hello"].IsDefined())
+                singleproxy["hello"] >>= node.TsubasaHello;
+            if(singleproxy["window"].IsDefined())
+                singleproxy["window"] >>= node.TsubasaWindow;
+            if(singleproxy["policy"].IsDefined())
+                singleproxy["policy"] >>= node.TsubasaPolicy;
+            if(singleproxy["mtu"].IsDefined())
+                node.TsubasaMTU = safe_as<int>(singleproxy["mtu"]);
+            if(singleproxy["conn-window"].IsDefined())
+                singleproxy["conn-window"] >>= node.TsubasaConnWindow;
+            if(singleproxy["stream-window"].IsDefined())
+                singleproxy["stream-window"] >>= node.TsubasaStreamWindow;
+            if(singleproxy["stream-send-buffer"].IsDefined())
+                singleproxy["stream-send-buffer"] >>= node.TsubasaStreamSendBuffer;
+            if(singleproxy["max-rate"].IsDefined())
+                singleproxy["max-rate"] >>= node.TsubasaMaxRate;
+            if(singleproxy["tail-repair"].IsDefined())
+                node.TsubasaTailRepair = safe_as<bool>(singleproxy["tail-repair"]);
+            if(singleproxy["reorder"].IsDefined())
+                node.TsubasaReorder = safe_as<bool>(singleproxy["reorder"]);
+            if(singleproxy["reorder-hold"].IsDefined())
+                singleproxy["reorder-hold"] >>= node.TsubasaReorderHold;
+            if(singleproxy["reorder-depth"].IsDefined())
+                node.TsubasaReorderDepth = safe_as<int>(singleproxy["reorder-depth"]);
+            if(singleproxy["fec-gen"].IsDefined())
+                node.TsubasaFECGen = safe_as<int>(singleproxy["fec-gen"]);
+            if(singleproxy["fec-min"].IsDefined())
+                node.TsubasaFECMin = safe_as<int>(singleproxy["fec-min"]);
+            if(singleproxy["fec-max"].IsDefined())
+                node.TsubasaFECMax = safe_as<int>(singleproxy["fec-max"]);
+            if(singleproxy["fec-flush"].IsDefined())
+                singleproxy["fec-flush"] >>= node.TsubasaFECFlush;
+            if(singleproxy["fec-adapt"].IsDefined())
+                singleproxy["fec-adapt"] >>= node.TsubasaFECAdapt;
+            if(singleproxy["fec-target"].IsDefined())
+                singleproxy["fec-target"] >>= node.TsubasaFECTarget;
+            if(singleproxy["calibrate"].IsDefined())
+                node.TsubasaCalibrate = safe_as<bool>(singleproxy["calibrate"]);
+            if(singleproxy["calibrate-min"].IsDefined())
+                node.TsubasaCalibrateMin = safe_as<int>(singleproxy["calibrate-min"]);
+            if(singleproxy["calibrate-max"].IsDefined())
+                node.TsubasaCalibrateMax = safe_as<int>(singleproxy["calibrate-max"]);
+            if(singleproxy["calibrate-repeat"].IsDefined())
+                node.TsubasaCalibrateRepeat = safe_as<int>(singleproxy["calibrate-repeat"]);
+            if(singleproxy["calibrate-timeout"].IsDefined())
+                singleproxy["calibrate-timeout"] >>= node.TsubasaCalibrateTimeout;
+            if(singleproxy["calibrate-interval"].IsDefined())
+                singleproxy["calibrate-interval"] >>= node.TsubasaCalibrateInterval;
+            if(singleproxy["pmtu"].IsDefined())
+                node.TsubasaPMTU = safe_as<bool>(singleproxy["pmtu"]);
+            if(singleproxy["paths"].IsDefined())
+                node.TsubasaPaths = safe_as<int>(singleproxy["paths"]);
+            if(singleproxy["fec"].IsDefined())
+                node.TsubasaFEC = safe_as<bool>(singleproxy["fec"]);
+            if(singleproxy["harq"].IsDefined())
+                node.TsubasaHARQ = safe_as<bool>(singleproxy["harq"]);
+            if(singleproxy["cc"].IsDefined())
+                node.TsubasaCC = safe_as<bool>(singleproxy["cc"]);
+            if(singleproxy["obfs"].IsDefined())
+                node.TsubasaObfs = safe_as<bool>(singleproxy["obfs"]);
+            if(singleproxy["obfs-prefix"].IsDefined())
+                singleproxy["obfs-prefix"] >>= node.TsubasaObfsPrefix;
+            if(singleproxy["autotune"].IsDefined())
+                singleproxy["autotune"] >>= node.TsubasaAutotune;
+            if(singleproxy["look"].IsDefined())
+                singleproxy["look"] >>= node.TsubasaLook;
+            if(singleproxy["look-name"].IsDefined())
+                singleproxy["look-name"] >>= node.TsubasaLookName;
+            if(singleproxy["rests"].IsDefined())
+                node.TsubasaRests = safe_as<bool>(singleproxy["rests"]);
+            if(singleproxy["renew-flows"].IsDefined())
+                node.TsubasaRenewFlows = safe_as<bool>(singleproxy["renew-flows"]);
+            if(singleproxy["ip-version"].IsDefined())
+                singleproxy["ip-version"] >>= ip_version;
+            if(singleproxy["interface-name"].IsDefined())
+                singleproxy["interface-name"] >>= node.InterfaceName;
+            if(singleproxy["routing-mark"].IsDefined())
+                node.RoutingMark = safe_as<int>(singleproxy["routing-mark"]);
+            if(!ip_version.empty())
+                node.IPVersion = ip_version;
+            break;
         case "shadow-quic"_hash:
             group = SHADOWQUIC_DEFAULT_GROUP;
             singleproxy["username"] >>= user;
@@ -5503,6 +5661,183 @@ void explodeStdNaive(std::string naive, Proxy &node)
         remarks = host;
 
     naiveConstruct(node, NAIVE_DEFAULT_GROUP, remarks, host, port, username, password, sni, protocol, insecure_concurrency, "", 0, 0, tribool(), tribool(), tribool());
+}
+
+static bool tsubasaValidAlsoEntry(const std::string &entry)
+{
+    // mirrors mihomo's netip.ParseAddr / ParseAddrPort validation:
+    // a bare IP, or host:port where an IPv6 host must be bracketed and the port non-zero
+    if(entry.empty())
+        return false;
+    if(isIPv4(entry) || isIPv6(entry))
+        return true;
+    string_size pos = entry.rfind(':');
+    if(pos == entry.npos || pos == 0 || pos + 1 >= entry.size())
+        return false;
+    std::string host = entry.substr(0, pos), portStr = entry.substr(pos + 1);
+    if(host.size() > 2 && host.front() == '[' && host.back() == ']')
+        host = host.substr(1, host.size() - 2);
+    else if(host.find(':') != host.npos)
+        return false;
+    if(!isIPv4(host) && !isIPv6(host))
+        return false;
+    if(portStr.find_first_not_of("0123456789") != portStr.npos)
+        return false;
+    int port_num = to_int(portStr);
+    return port_num >= 1 && port_num <= 65535;
+}
+
+void explodeStdTsubasa(std::string tsubasa, Proxy &node)
+{
+    // format: tsubasa://<password>@<host>:<port>[?transport=&obfs=&look=&sni=&hello=&also=&via=#name]
+    // follows mihomo common/convert/converter.go; invalid links leave the node empty
+    if(!startsWith(tsubasa, "tsubasa://"))
+        return;
+    tsubasa = tsubasa.substr(10);
+    std::string password, host, port, remarks, addition;
+    string_size pos;
+    pos = tsubasa.rfind("#");
+    if(pos != tsubasa.npos)
+    {
+        remarks = urlDecode(tsubasa.substr(pos + 1));
+        tsubasa.erase(pos);
+    }
+    pos = tsubasa.rfind("?");
+    if(pos != tsubasa.npos)
+    {
+        addition = tsubasa.substr(pos + 1);
+        tsubasa.erase(pos);
+    }
+    if(!tsubasa.empty() && tsubasa.back() == '/')
+        tsubasa.pop_back();
+    pos = tsubasa.rfind("@");
+    if(pos == tsubasa.npos)
+        return; // password required
+    password = urlDecode(tsubasa.substr(0, pos));
+    tsubasa.erase(0, pos + 1);
+    if(password.empty())
+        return;
+    if(!tsubasa.empty() && tsubasa.front() == '[')
+    {
+        pos = tsubasa.find(']');
+        if(pos == tsubasa.npos)
+            return;
+        host = tsubasa.substr(1, pos - 1);
+        if(tsubasa.compare(pos + 1, 1, ":") != 0)
+            return;
+        port = tsubasa.substr(pos + 2);
+    }
+    else
+    {
+        pos = tsubasa.rfind(':');
+        if(pos == tsubasa.npos)
+            return; // port required
+        if(tsubasa.find(':') != pos)
+            return; // unbracketed IPv6 authority
+        host = tsubasa.substr(0, pos);
+        port = tsubasa.substr(pos + 1);
+    }
+    if(host.empty() || (host.find(':') != host.npos && !isIPv6(host)))
+        return;
+    int port_num = 0;
+    if(!tsubasaParseLinkPort(port, port_num))
+        return; // range-checked: std::atoi could wrap huge values into 1..65535
+    if(!getUrlArg(addition, "via").empty())
+        return; // relay chains are not supported
+    std::string look = toLower(urlDecode(getUrlArg(addition, "look")));
+    std::string transport = toLower(urlDecode(getUrlArg(addition, "transport")));
+    if(transport != "" && transport != "udp" && transport != "faketcp-auto")
+    {
+        if(transport != "tcp")
+            return;
+        // legacy links used tcp/tls for what is now QUIC over UDP
+        if(look == "tls")
+            look = "quic";
+    }
+    // kept for share-link round trips only: mihomo's outbound has no
+    // transport key, so this never reaches clash YAML
+    std::string stored_transport = (transport.empty() || transport == "udp")
+                                   ? "" : transport;
+    std::string obfs = toLower(urlDecode(getUrlArg(addition, "obfs")));
+    bool obfs_on = false;
+    if(obfs == "tls")
+    {
+        if(!look.empty())
+            return; // obfs and look are mutually exclusive
+        obfs_on = true;
+    }
+    else if(obfs != "" && obfs != "none")
+        return;
+    std::string look_name, hello;
+    if(!look.empty())
+    {
+        if(look != "quic")
+            return;
+        look_name = urlDecode(getUrlArg(addition, "sni"));
+        if(toLower(urlDecode(getUrlArg(addition, "hello"))) == "browser")
+            hello = "browser";
+    }
+    std::vector<std::string> also;
+    std::string also_raw = urlDecode(getUrlArg(addition, "also"));
+    if(!also_raw.empty())
+    {
+        for(const auto &entry : split(also_raw, ","))
+        {
+            std::string item = trim(entry);
+            if(item.empty() || !tsubasaValidAlsoEntry(item))
+                return;
+            also.push_back(item);
+        }
+    }
+    // mirrors mihomo converter.go (cbfc624): plain numbers only, <=8 items,
+    // non-zero and unique — ranges like 443-445 are rejected in links.
+    // subconverter's split() drops trailing empty segments (unlike Go's
+    // strings.Split), so leading/trailing/consecutive commas are rejected
+    // explicitly before splitting.
+    std::string ports_raw = urlDecode(getUrlArg(addition, "ports"));
+    if(!ports_raw.empty())
+    {
+        if(ports_raw.front() == ',' || ports_raw.back() == ',' ||
+           ports_raw.find(",,") != std::string::npos)
+            return;
+        std::vector<std::string> items = split(ports_raw, ",");
+        if(items.size() > 8)
+            return;
+        std::vector<int> seen;
+        for(const auto &raw : items)
+        {
+            std::string item = trim(raw);
+            int value = 0;
+            if(!tsubasaParseLinkPort(item, value))
+                return;
+            bool duplicate = false;
+            for(int prior : seen)
+            {
+                if(prior == value)
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if(duplicate)
+                return;
+            seen.push_back(value);
+        }
+    }
+    if(remarks.empty())
+    {
+        remarks = isIPv6(host) ? "[" + host + "]:" + port : host + ":" + port;
+    }
+
+    tsubasaConstruct(node, TSUBASA_DEFAULT_GROUP, remarks, host, port, password, true, tribool(), tribool());
+    if(obfs_on)
+        node.TsubasaObfs = true;
+    node.TsubasaTransport = stored_transport;
+    node.TsubasaPorts = ports_raw;
+    node.TsubasaLook = look;
+    node.TsubasaLookName = look_name;
+    node.TsubasaHello = hello;
+    node.TsubasaAlso = also;
 }
 
 void explodeStdAnyTLS(std::string anytls, Proxy &node)
@@ -9466,6 +9801,8 @@ void explode(const std::string &link, Proxy &node)
         explodeOpenVPN(link, node);
     else if(startsWith(link, "naive+https://") || startsWith(link, "naive+http://") || startsWith(link, "naive+quic://"))
         explodeNaive(link, node);
+    else if(startsWith(link, "tsubasa://"))
+        explodeTsubasa(link, node);
     else if(isLink(link))
         explodeHTTPSub(link, node);
 }

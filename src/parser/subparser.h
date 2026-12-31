@@ -40,6 +40,7 @@ void sudokuConstruct(Proxy &node, const std::string &group, const std::string &r
 void trusttunnelConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &username, const std::string &password, const std::string &sni, const std::vector<std::string> &alpnList, const std::string &client_fingerprint, tribool health_check, tribool udp, tribool scv, tribool quic, const std::string &congestion_controller, const std::string &underlying_proxy);
 void shadowQuicConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &username, const std::string &password, const std::string &sni, const std::vector<std::string> &alpnList, const std::vector<std::string> &quic_versions, const std::string &congestion_controller, const std::string &cwnd, const std::string &bbr_profile, const std::string &recv_window_conn, const std::string &recv_window, const std::string &max_open_streams, const std::string &max_datagram_frame_size, const std::string &keep_alive_interval, tribool udp_over_stream, tribool zero_rtt, tribool disable_mtu_discovery, tribool udp, tribool tfo, tribool scv, const std::string &underlying_proxy = "");
 void naiveConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &username, const std::string &password, const std::string &sni, const std::string &protocol, int insecure_concurrency, const std::string &extra_headers, uint32_t idle_timeout, uint32_t tunnel_timeout, tribool udp, tribool tfo, tribool scv, const std::string &underlying_proxy = "");
+void tsubasaConstruct(Proxy &node, const std::string &group, const std::string &remarks, const std::string &server, const std::string &port, const std::string &password, tribool udp, tribool tfo, tribool scv, const std::string &underlying_proxy = "");
 
 void explodeOpenVPN(std::string openvpn, Proxy &node);
 void explodeVmess(std::string vmess, Proxy &node);
@@ -74,6 +75,8 @@ void explodeTrustTunnel(std::string trusttunnel, Proxy &node);
 void explodeStdOpenVPN(std::string openvpn, Proxy &node);
 void explodeNaive(std::string naive, Proxy &node);
 void explodeStdNaive(std::string naive, Proxy &node);
+void explodeTsubasa(std::string tsubasa, Proxy &node);
+void explodeStdTsubasa(std::string tsubasa, Proxy &node);
 
 /// Parse a link
 void explode(const std::string &link, Proxy &node);

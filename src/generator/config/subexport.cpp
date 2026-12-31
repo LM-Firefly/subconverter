@@ -440,7 +440,8 @@ bool applyMatcher(const std::string &rule, std::string &real_rule, const Proxy &
         {ProxyType::TrustTunnel,  "TRUSTTUNNEL"},
         {ProxyType::ShadowQuic, "SHADOWQUIC"},
         {ProxyType::EasyTier, "EASYTIER"},
-        {ProxyType::Naive, "NAIVE"}
+        {ProxyType::Naive, "NAIVE"},
+        {ProxyType::Tsubasa, "TSUBASA"}
     };
     if(startsWith(rule, "!!GROUP="))
     {
@@ -3121,6 +3122,109 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
             if(x.RoutingMark > 0)
                 singleproxy["routing-mark"] = x.RoutingMark;
             break;
+        case ProxyType::Tsubasa:
+            singleproxy["type"] = "tsubasa";
+            singleproxy["password"] = x.Password;
+            if(!x.TsubasaPorts.empty())
+                singleproxy["ports"] = x.TsubasaPorts;
+            if(!x.TsubasaServers.empty())
+            {
+                for(const auto &item : x.TsubasaServers)
+                    singleproxy["servers"].push_back(item);
+            }
+            if(!x.TsubasaKeepAlive.empty())
+                singleproxy["keepalive"] = x.TsubasaKeepAlive;
+            if(!x.TsubasaHop.empty())
+                singleproxy["hop"] = x.TsubasaHop;
+            if(!x.TsubasaHello.empty())
+                singleproxy["hello"] = x.TsubasaHello;
+            if(!x.TsubasaWindow.empty())
+                singleproxy["window"] = x.TsubasaWindow;
+            if(!x.TsubasaPolicy.empty())
+                singleproxy["policy"] = x.TsubasaPolicy;
+            if(x.TsubasaMTU > 0)
+                singleproxy["mtu"] = x.TsubasaMTU;
+            if(!x.TsubasaConnWindow.empty())
+                singleproxy["conn-window"] = x.TsubasaConnWindow;
+            if(!x.TsubasaStreamWindow.empty())
+                singleproxy["stream-window"] = x.TsubasaStreamWindow;
+            if(!x.TsubasaStreamSendBuffer.empty())
+                singleproxy["stream-send-buffer"] = x.TsubasaStreamSendBuffer;
+            if(!x.TsubasaMaxRate.empty())
+                singleproxy["max-rate"] = x.TsubasaMaxRate;
+            if(!x.TsubasaTailRepair.is_undef())
+                singleproxy["tail-repair"] = x.TsubasaTailRepair.get();
+            if(!x.TsubasaReorder.is_undef())
+                singleproxy["reorder"] = x.TsubasaReorder.get();
+            if(!x.TsubasaReorderHold.empty())
+                singleproxy["reorder-hold"] = x.TsubasaReorderHold;
+            if(x.TsubasaReorderDepth > 0)
+                singleproxy["reorder-depth"] = x.TsubasaReorderDepth;
+            if(x.TsubasaFECGen > 0)
+                singleproxy["fec-gen"] = x.TsubasaFECGen;
+            if(x.TsubasaFECMin > 0)
+                singleproxy["fec-min"] = x.TsubasaFECMin;
+            if(x.TsubasaFECMax > 0)
+                singleproxy["fec-max"] = x.TsubasaFECMax;
+            if(!x.TsubasaFECFlush.empty())
+                singleproxy["fec-flush"] = x.TsubasaFECFlush;
+            if(!x.TsubasaFECAdapt.empty())
+                singleproxy["fec-adapt"] = x.TsubasaFECAdapt;
+            if(x.TsubasaFECTarget > 0)
+                singleproxy["fec-target"] = x.TsubasaFECTarget;
+            if(!x.TsubasaCalibrate.is_undef())
+                singleproxy["calibrate"] = x.TsubasaCalibrate.get();
+            if(!x.TsubasaCalibrateSizes.empty())
+            {
+                for(const auto &item : x.TsubasaCalibrateSizes)
+                    singleproxy["calibrate-sizes"].push_back(to_int(item));
+            }
+            if(x.TsubasaCalibrateMin > 0)
+                singleproxy["calibrate-min"] = x.TsubasaCalibrateMin;
+            if(x.TsubasaCalibrateMax > 0)
+                singleproxy["calibrate-max"] = x.TsubasaCalibrateMax;
+            if(x.TsubasaCalibrateRepeat > 0)
+                singleproxy["calibrate-repeat"] = x.TsubasaCalibrateRepeat;
+            if(!x.TsubasaCalibrateTimeout.empty())
+                singleproxy["calibrate-timeout"] = x.TsubasaCalibrateTimeout;
+            if(!x.TsubasaCalibrateInterval.empty())
+                singleproxy["calibrate-interval"] = x.TsubasaCalibrateInterval;
+            if(!x.TsubasaPMTU.is_undef())
+                singleproxy["pmtu"] = x.TsubasaPMTU.get();
+            if(x.TsubasaPaths > 0)
+                singleproxy["paths"] = x.TsubasaPaths;
+            if(!x.TsubasaAlso.empty())
+            {
+                for(const auto &item : x.TsubasaAlso)
+                    singleproxy["also"].push_back(item);
+            }
+            if(!x.TsubasaFEC.is_undef())
+                singleproxy["fec"] = x.TsubasaFEC.get();
+            if(!x.TsubasaHARQ.is_undef())
+                singleproxy["harq"] = x.TsubasaHARQ.get();
+            if(!x.TsubasaCC.is_undef())
+                singleproxy["cc"] = x.TsubasaCC.get();
+            if(!x.TsubasaObfs.is_undef())
+                singleproxy["obfs"] = x.TsubasaObfs.get();
+            if(!x.TsubasaObfsPrefix.empty())
+                singleproxy["obfs-prefix"] = x.TsubasaObfsPrefix;
+            if(!x.TsubasaAutotune.empty())
+                singleproxy["autotune"] = x.TsubasaAutotune;
+            if(!x.TsubasaLook.empty())
+                singleproxy["look"] = x.TsubasaLook;
+            if(!x.TsubasaLookName.empty())
+                singleproxy["look-name"] = x.TsubasaLookName;
+            if(!x.TsubasaRests.is_undef())
+                singleproxy["rests"] = x.TsubasaRests.get();
+            if(!x.TsubasaRenewFlows.is_undef())
+                singleproxy["renew-flows"] = x.TsubasaRenewFlows.get();
+            if(!x.IPVersion.empty())
+                singleproxy["ip-version"] = x.IPVersion;
+            if(!x.InterfaceName.empty())
+                singleproxy["interface-name"] = x.InterfaceName;
+            if(x.RoutingMark > 0)
+                singleproxy["routing-mark"] = x.RoutingMark;
+            break;
         case ProxyType::ShadowQuic:
             singleproxy["type"] = "shadow-quic";
             if(!x.Username.empty())
@@ -3282,8 +3386,8 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
             singleproxy["dialer-proxy"] = x.UnderlyingProxy;
         if(!tfo.is_undef())
         {
-            // mihomo's naive outbound follows BasicOption and spells it "tfo".
-            if(x.Type == ProxyType::Naive)
+            // mihomo's naive/tsubasa outbounds follow BasicOption and spell it "tfo".
+            if(x.Type == ProxyType::Naive || x.Type == ProxyType::Tsubasa)
                 singleproxy["tfo"] = tfo.get();
             else
                 singleproxy["fast-open"] = tfo.get();
@@ -4407,11 +4511,51 @@ std::string proxyToSurfboard(std::vector<Proxy> &nodes, const std::string &base_
     return proxyToSurge(nodes, base_conf, ruleset_content_array, extra_proxy_group, -3, ext);
 }
 
+// mirrors mihomo converter.go (cbfc624): a tsubasa:// link only carries
+// plain-number port lists — ranges must not be emitted or the node is
+// dropped by mihomo and by our own link parser on the next import.
+// subconverter's split() drops trailing empty segments (unlike Go's
+// strings.Split), so empty segments are rejected explicitly, and the value
+// is parsed without std::atoi, whose overflow wrap could admit values
+// outside 1..65535 (mihomo uses ParseUint with bitSize 16).
+static bool tsubasaLinkPortsValid(const std::string &value)
+{
+    if(value.empty() || value.front() == ',' || value.back() == ',' ||
+       value.find(",,") != std::string::npos)
+        return false;
+    string_array items = split(value, ",");
+    if(items.empty() || items.size() > 8)
+        return false;
+    std::vector<int> seen;
+    for(const std::string &raw : items)
+    {
+        std::string item = trim(raw);
+        if(item.empty() || item.find_first_not_of("0123456789") != std::string::npos)
+            return false;
+        long port = 0;
+        for(char c : item)
+        {
+            port = port * 10 + (c - '0');
+            if(port > 65535)
+                return false;
+        }
+        if(port < 1)
+            return false;
+        for(int prior : seen)
+        {
+            if(prior == static_cast<int>(port))
+                return false;
+        }
+        seen.push_back(static_cast<int>(port));
+    }
+    return true;
+}
+
 std::string proxyToSingle(std::vector<Proxy> &nodes, int types, extra_settings &ext)
 {
-    /// types: SS=1 SSR=2 VMess=4 Trojan=8 hysteria=16 vless=32 sudoku=64 hysteria2=128 tuic=256 anytls=512 trusttunnel=1024 mieru=2048 wireguard=4096 masque=8192 openvpn=16384 shadowquic=32768 naive=65536
+    /// types: SS=1 SSR=2 VMess=4 Trojan=8 hysteria=16 vless=32 sudoku=64 hysteria2=128 tuic=256 anytls=512 trusttunnel=1024 mieru=2048 wireguard=4096 masque=8192 openvpn=16384 shadowquic=32768 naive=65536 tsubasa=131072
     std::string proxyStr, allLinks;
-    bool ss = GETBIT(types, 1), ssr = GETBIT(types, 2), vmess = GETBIT(types, 3), trojan = GETBIT(types, 4), hysteria = GETBIT(types, 5), vless = GETBIT(types, 6), sudoku = GETBIT(types, 7), hysteria2 = GETBIT(types, 8), tuic = GETBIT(types, 9), anytls = GETBIT(types, 10), trusttunnel = GETBIT(types, 11), mieru = GETBIT(types, 12), wireguard = GETBIT(types, 13), masque = GETBIT(types, 14), openvpn = GETBIT(types, 15), shadowquic = GETBIT(types, 16), naive = GETBIT(types, 17);
+    bool ss = GETBIT(types, 1), ssr = GETBIT(types, 2), vmess = GETBIT(types, 3), trojan = GETBIT(types, 4), hysteria = GETBIT(types, 5), vless = GETBIT(types, 6), sudoku = GETBIT(types, 7), hysteria2 = GETBIT(types, 8), tuic = GETBIT(types, 9), anytls = GETBIT(types, 10), trusttunnel = GETBIT(types, 11), mieru = GETBIT(types, 12), wireguard = GETBIT(types, 13), masque = GETBIT(types, 14), openvpn = GETBIT(types, 15), shadowquic = GETBIT(types, 16), naive = GETBIT(types, 17), tsubasa = GETBIT(types, 18);
 
     for(Proxy &x : nodes)
     {
@@ -5110,6 +5254,44 @@ std::string proxyToSingle(std::vector<Proxy> &nodes, int types, extra_settings &
                     append_query("sni", urlEncode(x.SNI));
                 if(x.NaiveInsecureConcurrency > 0)
                     append_query("insecure-concurrency", std::to_string(x.NaiveInsecureConcurrency));
+                if(!query.empty())
+                    proxyStr += "?" + query;
+            }
+            if(!remark.empty())
+                proxyStr += "#" + urlEncode(remark);
+            break;
+        case ProxyType::Tsubasa:
+            if(!tsubasa)
+                continue;
+            // format: tsubasa://<password>@host:port[?transport=&obfs=&look=&sni=&hello=&also=#name]
+            proxyStr = "tsubasa://" + urlEncode(password) + "@" + (isIPv6(hostname) ? "[" + hostname + "]" : hostname) + ":" + port;
+            {
+                std::string query;
+                auto append_query = [&query](const std::string &key, const std::string &value) {
+                    if(value.empty())
+                        return;
+                    if(!query.empty())
+                        query += "&";
+                    query += key + "=" + value;
+                };
+                // mihomo rejects obfs and look together; emitting both would
+                // produce a link our own parser drops on the next import
+                if(!x.TsubasaLook.empty())
+                {
+                    append_query("look", urlEncode(x.TsubasaLook));
+                    if(!x.TsubasaLookName.empty())
+                        append_query("sni", urlEncode(x.TsubasaLookName));
+                    if(!x.TsubasaHello.empty())
+                        append_query("hello", urlEncode(x.TsubasaHello));
+                }
+                else if(!x.TsubasaObfs.is_undef() && x.TsubasaObfs.get())
+                    append_query("obfs", "tls");
+                if(!x.TsubasaTransport.empty() && x.TsubasaTransport != "udp")
+                    append_query("transport", urlEncode(x.TsubasaTransport));
+                if(!x.TsubasaAlso.empty())
+                    append_query("also", urlEncode(join(x.TsubasaAlso, ",")));
+                if(!x.TsubasaPorts.empty() && tsubasaLinkPortsValid(x.TsubasaPorts))
+                    append_query("ports", urlEncode(x.TsubasaPorts));
                 if(!query.empty())
                     proxyStr += "?" + query;
             }

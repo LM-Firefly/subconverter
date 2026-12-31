@@ -40,7 +40,8 @@ enum class ProxyType
     ShadowQuic,
     EasyTier,
     H2Connect,
-    Naive
+    Naive,
+    Tsubasa
 };
 
 inline String getProxyTypeName(ProxyType type)
@@ -101,6 +102,8 @@ inline String getProxyTypeName(ProxyType type)
         return "H2Connect";
     case ProxyType::Naive:
         return "Naive";
+    case ProxyType::Tsubasa:
+        return "Tsubasa";
     default:
         return "Unknown";
     }
@@ -618,6 +621,52 @@ struct Proxy
     String NaiveExtraHeaders;
     uint32_t NaiveIdleTimeout = 0;
     uint32_t NaiveTunnelTimeout = 0;
+
+    // Tsubasa-specific (mihomo TsubasaOption)
+    String TsubasaTransport;      // link-only: "", "udp", "tcp", "faketcp-auto";
+                                  // never written to clash YAML (mihomo has no such key)
+    StringArray TsubasaServers;   // fallback servers, "host:port"
+    String TsubasaPorts;          // "443,8443-8445" (YAML) or plain list (links); mihomo tag ports
+    tribool TsubasaRenewFlows;    // mihomo tag renew-flows (cbfc624), link cannot express it
+    String TsubasaKeepAlive;      // duration string, "0" disables
+    String TsubasaHop;            // duration string
+    String TsubasaHello;          // "" or "browser"
+    String TsubasaWindow;         // e.g. "340-560"
+    String TsubasaPolicy;         // auto/padup/split
+    int TsubasaMTU = 0;
+    String TsubasaConnWindow;     // e.g. "32M"
+    String TsubasaStreamWindow;   // e.g. "8M"
+    String TsubasaStreamSendBuffer;
+    String TsubasaMaxRate;        // e.g. "100M"
+    tribool TsubasaTailRepair;
+    tribool TsubasaReorder;
+    String TsubasaReorderHold;    // e.g. "40ms"
+    int TsubasaReorderDepth = 0;
+    int TsubasaFECGen = 0;
+    int TsubasaFECMin = 0;
+    int TsubasaFECMax = 0;
+    String TsubasaFECFlush;       // e.g. "25ms"
+    String TsubasaFECAdapt;       // e.g. "2s"
+    double TsubasaFECTarget = 0;
+    tribool TsubasaCalibrate;
+    StringArray TsubasaCalibrateSizes;
+    int TsubasaCalibrateMin = 0;
+    int TsubasaCalibrateMax = 0;
+    int TsubasaCalibrateRepeat = 0;
+    String TsubasaCalibrateTimeout;
+    String TsubasaCalibrateInterval;
+    tribool TsubasaPMTU;
+    int TsubasaPaths = 0;
+    StringArray TsubasaAlso;      // extra addresses, "IP" or "IP:port"
+    tribool TsubasaFEC;
+    tribool TsubasaHARQ;
+    tribool TsubasaCC;
+    tribool TsubasaObfs;
+    String TsubasaObfsPrefix;     // none/tls
+    String TsubasaAutotune;       // duration string
+    String TsubasaLook;           // "" or "quic"
+    String TsubasaLookName;       // SNI for QUIC look
+    tribool TsubasaRests;
 };
 
 #define SS_DEFAULT_GROUP "SSProvider"
@@ -645,5 +694,6 @@ struct Proxy
 #define SHADOWQUIC_DEFAULT_GROUP "ShadowQuicProvider"
 #define EASYTIER_DEFAULT_GROUP "EasyTierProvider"
 #define NAIVE_DEFAULT_GROUP "NaiveProvider"
+#define TSUBASA_DEFAULT_GROUP "TsubasaProvider"
 
 #endif // PROXY_H_INCLUDED

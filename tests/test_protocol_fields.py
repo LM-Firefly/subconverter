@@ -54,7 +54,7 @@ TARGET_WIDTH = {"clash": 5, "surge": 5, "surfboard": 9, "loon": 4,
 
 PROTOCOLS = ["SS", "SSR", "VMess", "VLESS", "Trojan", "Hysteria",
              "Hysteria2", "TUIC", "Snell", "SOCKS5", "HTTP", "WireGuard",
-             "AnyTLS", "Mieru", "Naive", "Sudoku"]
+             "AnyTLS", "Mieru", "Naive", "Sudoku", "Tsubasa"]
 
 # Which target can express which protocol.  Derived from the exporter
 # switches in src/generator/config/subexport.cpp and the official manuals.
@@ -80,6 +80,7 @@ SUPPORT = {
     "Mieru":     {"clash", "quanx", "loon"},
     "Naive":     {"clash", "singbox", "mixed"},
     "Sudoku":    {"clash"},
+    "Tsubasa":   {"clash", "mixed"},
 }
 
 # Clash/mihomo YAML samples.  Every field name follows the mihomo manual;
@@ -866,7 +867,12 @@ def parse_yaml_list(lines, index, indent):
            and lines[index][1].startswith("- ")):
         item = lines[index][1][2:].strip()
         index += 1
-        if ":" in item:
+        if item[:1] in ("'", '"'):
+            # a quoted list entry is a scalar even when it contains ":"
+            result.append(parse_yaml_scalar(item))
+        elif ": " in item or item.endswith(":"):
+            # only "key: value" (or a trailing colon) is a map entry; plain
+            # scalars such as host:port lists stay strings
             key, _, rest = item.partition(":")
             entry = {}
             key = key.strip()
@@ -1328,6 +1334,163 @@ NAIVE_CLASH_ARTIFACTS = [
 ARTIFACTS += [(section, target, path, NAIVE_CLASH_SOURCE_NAME)
               for section, target, path in NAIVE_CLASH_ARTIFACTS]
 
+# Tsubasa nodes (mihomo-only outbound) come from a Clash YAML source and from
+# tsubasa:// share links; Clash and mixed are the only expressible targets.
+TSUBASA_CLASH_SOURCE_NAME = "sub_tsubasa_clash.yaml"
+TSUBASA_CLASH_SOURCE = """proxies:
+  - name: "P-Tsubasa"
+    type: tsubasa
+    server: tsubasa.example.com
+    port: 15300
+    password: "ts-pass-123"
+    udp: true
+    tfo: true
+    paths: 2
+    also:
+      - "192.0.2.10"
+      - "192.0.2.11:15301"
+    servers:
+      - "backup.example.com:15300"
+    keepalive: 15s
+    hop: 15m
+    mtu: 1452
+    window: "340-560"
+    policy: padup
+    conn-window: 32M
+    stream-window: 8M
+    stream-send-buffer: 8M
+    max-rate: 100M
+    tail-repair: false
+    reorder: true
+    reorder-hold: 40ms
+    reorder-depth: 256
+    fec: true
+    fec-gen: 16
+    fec-min: 2
+    fec-max: 8
+    fec-flush: 25ms
+    fec-adapt: 2s
+    fec-target: 0.001
+    harq: true
+    cc: true
+    calibrate: false
+    calibrate-sizes: [64, 128, 256]
+    calibrate-min: 48
+    calibrate-max: 1400
+    calibrate-repeat: 3
+    calibrate-timeout: 600ms
+    calibrate-interval: 5m
+    pmtu: true
+    obfs: true
+    obfs-prefix: tls
+    autotune: 5m
+    rests: false
+  - name: "P-Tsubasa-Min"
+    type: tsubasa
+    server: ts-min.example.com
+    port: 15301
+    password: "min-pass"
+  - name: "P-Tsubasa-QUIC"
+    type: tsubasa
+    server: ts-quic.example.com
+    port: 15302
+    password: "quic-pass"
+    look: quic
+    look-name: www.example.com
+    hello: browser
+    rests: true
+  # cbfc624: port may be omitted when a ports list is given; renew-flows and
+  # multi-name look-name are new in the same upstream commit
+  - name: "P-Tsubasa-Ports"
+    type: tsubasa
+    server: ts-ports.example.com
+    password: "ports-pass"
+    ports: 443,8443-8445
+    renew-flows: true
+    look: quic
+    look-name: www.example.com,www.example.org
+"""
+
+TSUBASA_URI_SAMPLES = [
+    ("U-Tsubasa",
+     "tsubasa://ts%3Apass%40word@tsubasa-uri.example.com:15300"
+     "?look=quic&sni=uri-sni.example.com&hello=browser"
+     "&also=192.0.2.1,192.0.2.2:15301#U-Tsubasa"),
+    ("U-Tsubasa-Obfs",
+     "tsubasa://ts-uri-pass@tsubasa-obfs.example.com:15301"
+     "?obfs=tls#U-Tsubasa-Obfs"),
+    ("U-Tsubasa-IPv6",
+     "tsubasa://ts-v6-pass@[2001:db8::1]:15302"
+     "?transport=faketcp-auto#U-Tsubasa-IPv6"),
+    # legacy transport=tcp + look=tls must remap to look=quic (mihomo converter)
+    ("U-Tsubasa-Legacy",
+     "tsubasa://legacy-pass@legacy.example.com:15303"
+     "?transport=tcp&look=tls&sni=legacy-sni.example.com#U-Tsubasa-Legacy"),
+    # rejected by the link rules: relay chain / unknown transport / bad also
+    ("U-Tsubasa-Via",
+     "tsubasa://via-pass@via.example.com:15304"
+     "?via=relay.example.com#U-Tsubasa-Via"),
+    ("U-Tsubasa-BadTransport",
+     "tsubasa://bt-pass@bt.example.com:15305"
+     "?transport=kcp#U-Tsubasa-BadTransport"),
+    ("U-Tsubasa-BadAlso",
+     "tsubasa://ba-pass@ba.example.com:15306"
+     "?also=not-an-ip#U-Tsubasa-BadAlso"),
+    # cbfc624 link ports rules: plain non-zero unique numbers, <=8
+    ("U-Tsubasa-Ports",
+     "tsubasa://ports-pass@ts-ports-uri.example.com:443"
+     "?ports=443,8443#U-Tsubasa-Ports"),
+    ("U-Tsubasa-BadPorts0",
+     "tsubasa://bp0-pass@bp0.example.com:443?ports=0#U-Tsubasa-BadPorts0"),
+    ("U-Tsubasa-BadPortsMany",
+     "tsubasa://bpm-pass@bpm.example.com:443"
+     "?ports=1,2,3,4,5,6,7,8,9#U-Tsubasa-BadPortsMany"),
+    ("U-Tsubasa-BadPortsDup",
+     "tsubasa://bpd-pass@bpd.example.com:443"
+     "?ports=443,443#U-Tsubasa-BadPortsDup"),
+    ("U-Tsubasa-BadPortsRange",
+     "tsubasa://bpr-pass@bpr.example.com:443"
+     "?ports=443-445#U-Tsubasa-BadPortsRange"),
+    # review M1/M2: trailing comma (split drops the empty tail segment,
+    # unlike Go strings.Split) and atoi overflow wrap into 1..65535
+    ("U-Tsubasa-BadPortsTail",
+     "tsubasa://bpt-pass@bpt.example.com:443"
+     "?ports=443,#U-Tsubasa-BadPortsTail"),
+    ("U-Tsubasa-BadPortsHuge",
+     "tsubasa://bph-pass@bph.example.com:443"
+     "?ports=4294967739#U-Tsubasa-BadPortsHuge"),
+    # main host:port must reject atoi-overflowing values too (re-review)
+    ("U-Tsubasa-BadPort",
+     "tsubasa://bhp-pass@bhp.example.com:4294967739#U-Tsubasa-BadPort"),
+]
+TSUBASA_SUB = "sub_tsubasa_b64.txt"
+TSUBASA_REJECTED = ["U-Tsubasa-Via", "U-Tsubasa-BadTransport",
+                    "U-Tsubasa-BadAlso", "U-Tsubasa-BadPorts0",
+                    "U-Tsubasa-BadPortsMany", "U-Tsubasa-BadPortsDup",
+                    "U-Tsubasa-BadPortsRange", "U-Tsubasa-BadPortsTail",
+                    "U-Tsubasa-BadPortsHuge", "U-Tsubasa-BadPort"]
+TSUBASA_SAMPLE_NAMES = ([name for name, _ in TSUBASA_URI_SAMPLES] +
+                        ["P-Tsubasa", "P-Tsubasa-Min", "P-Tsubasa-QUIC",
+                         "P-Tsubasa-Ports"])
+
+TSUBASA_CLASH_ARTIFACTS = [
+    ("tsubasa_clash", "clash", "out_tsubasa_clash.yaml"),
+    ("tsubasa_surge", "surge", "out_tsubasa_surge.conf"),
+    ("tsubasa_surfboard", "surfboard", "out_tsubasa_surfboard.conf"),
+    ("tsubasa_loon", "loon", "out_tsubasa_loon.conf"),
+    ("tsubasa_quanx", "quanx", "out_tsubasa_quanx.conf"),
+    ("tsubasa_singbox", "singbox", "out_tsubasa_singbox.json"),
+    ("tsubasa_mellow", "mellow", "out_tsubasa_mellow.conf"),
+    ("tsubasa_sssub", "sssub", "out_tsubasa_sssub.txt"),
+    ("tsubasa_mixed", "mixed", "out_tsubasa_mixed.txt"),
+    ("tsubasa_uri_clash", "clash", "out_tsubasa_uri_clash.yaml"),
+    ("tsubasa_uri_mixed", "mixed", "out_tsubasa_uri_mixed.txt"),
+]
+ARTIFACTS += [(section, target, path,
+               TSUBASA_CLASH_SOURCE_NAME if "uri" not in section
+               else TSUBASA_SUB)
+              for section, target, path in TSUBASA_CLASH_ARTIFACTS]
+
 
 def write_text(path, content):
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
@@ -1351,6 +1514,11 @@ def setup_workdir(workdir):
     write_text(os.path.join(workdir, SINGBOX_SOURCE_NAME), SINGBOX_SOURCE)
     write_text(os.path.join(workdir, NAIVE_CLASH_SOURCE_NAME),
                NAIVE_CLASH_SOURCE)
+    tsubasa_text = "\n".join(link for _, link in TSUBASA_URI_SAMPLES) + "\n"
+    write_text(os.path.join(workdir, TSUBASA_SUB),
+               base64.b64encode(tsubasa_text.encode()).decode())
+    write_text(os.path.join(workdir, TSUBASA_CLASH_SOURCE_NAME),
+               TSUBASA_CLASH_SOURCE)
     write_text(os.path.join(workdir, "sub_quanx_src.conf"), QX_SOURCE)
     write_text(os.path.join(workdir, "sub_loon_src.conf"), LOON_SOURCE)
     write_text(os.path.join(workdir, "pref.toml"), PREF_TOML)
@@ -2981,6 +3149,230 @@ def check_naive_clash_singbox(text):
         expect_fields(actual, fields, "singbox", "Naive", sample)
 
 
+def parse_tsubasa_uri(uri):
+    if not uri.startswith("tsubasa://"):
+        return None
+    body = uri[len("tsubasa://"):]
+    query = ""
+    if "?" in body:
+        body, query = body.split("?", 1)
+    name = ""
+    if "#" in body:
+        body, name = body.rsplit("#", 1)
+        name = urllib.parse.unquote(name)
+    userinfo, sep, hostport = body.rpartition("@")
+    if not sep:
+        return None
+    password = urllib.parse.unquote(userinfo)
+    if hostport.startswith("["):
+        host, sep2, port = hostport[1:].partition("]:")
+        if not sep2:
+            return None
+    else:
+        host, sep2, port = hostport.rpartition(":")
+        if not sep2:
+            return None
+    params = {key: values[0] for key, values in
+              urllib.parse.parse_qs(query, keep_blank_values=True).items()}
+    return {"password": password, "host": host, "port": port,
+            "name": name, "query": params}
+
+
+def check_tsubasa_clash(text):
+    print("\n[tsubasa-clash-src] Tsubasa Clash/mihomo field export")
+    proxies = clash_proxies(text)
+    expected = {
+        "P-Tsubasa": {
+            "type": "tsubasa", "server": "tsubasa.example.com",
+            "port": "15300", "password": "ts-pass-123", "udp": True,
+            "tfo": True,
+            "fast-open": None,
+            "paths": "2", "also": ["192.0.2.10", "192.0.2.11:15301"],
+            "servers": ["backup.example.com:15300"],
+            "keepalive": "15s", "hop": "15m", "mtu": "1452",
+            "window": "340-560", "policy": "padup",
+            "conn-window": "32M", "stream-window": "8M",
+            "stream-send-buffer": "8M", "max-rate": "100M",
+            "tail-repair": False, "reorder": True,
+            "reorder-hold": "40ms", "reorder-depth": "256",
+            "fec": True, "fec-gen": "16", "fec-min": "2",
+            "fec-max": "8", "fec-flush": "25ms", "fec-adapt": "2s",
+            "fec-target": "0.001", "harq": True, "cc": True,
+            "calibrate": False, "calibrate-sizes": [64, 128, 256],
+            "calibrate-min": "48", "calibrate-max": "1400",
+            "calibrate-repeat": "3", "calibrate-timeout": "600ms",
+            "calibrate-interval": "5m", "pmtu": True, "obfs": True,
+            "obfs-prefix": "tls", "autotune": "5m", "rests": False,
+            "look": None, "look-name": None, "hello": None,
+        },
+        "P-Tsubasa-Min": {
+            "type": "tsubasa", "server": "ts-min.example.com",
+            "port": "15301", "password": "min-pass", "udp": True,
+            "paths": None, "mtu": None, "fec": None, "obfs": None,
+            "look": None, "conn-window": None, "servers": None,
+        },
+        "P-Tsubasa-QUIC": {
+            "type": "tsubasa", "server": "ts-quic.example.com",
+            "port": "15302", "password": "quic-pass", "udp": True,
+            "look": "quic", "look-name": "www.example.com",
+            "hello": "browser", "rests": True, "obfs": None,
+            "obfs-prefix": None,
+        },
+        # cbfc624: no port key — the first ports entry becomes the port
+        "P-Tsubasa-Ports": {
+            "type": "tsubasa", "server": "ts-ports.example.com",
+            "port": "443", "password": "ports-pass", "udp": True,
+            "ports": "443,8443-8445", "renew-flows": True,
+            "look": "quic",
+            "look-name": "www.example.com,www.example.org",
+        },
+    }
+    for sample, fields in expected.items():
+        actual = proxies.get(sample)
+        if actual is None:
+            check(False, "tsubasa-clash-src: sample %s missing" % sample,
+                  "Tsubasa", "clash")
+            continue
+        expect_fields(actual, fields, "clash", "Tsubasa", sample)
+
+
+def check_tsubasa_clash_uri(text):
+    print("\n[tsubasa-uri] Tsubasa share-link field import to Clash")
+    proxies = clash_proxies(text)
+    expected = {
+        "U-Tsubasa": {
+            "type": "tsubasa", "server": "tsubasa-uri.example.com",
+            "port": "15300", "password": "ts:pass@word", "udp": True,
+            "look": "quic", "look-name": "uri-sni.example.com",
+            "hello": "browser",
+            "also": ["192.0.2.1", "192.0.2.2:15301"],
+            "obfs": None,
+        },
+        "U-Tsubasa-Obfs": {
+            "type": "tsubasa", "server": "tsubasa-obfs.example.com",
+            "port": "15301", "password": "ts-uri-pass", "udp": True,
+            "obfs": True, "look": None, "obfs-prefix": None,
+        },
+        "U-Tsubasa-IPv6": {
+            "type": "tsubasa", "server": "2001:db8::1",
+            "port": "15302", "password": "ts-v6-pass", "udp": True,
+            "look": None, "obfs": None,
+        },
+        "U-Tsubasa-Legacy": {
+            "type": "tsubasa", "server": "legacy.example.com",
+            "port": "15303", "password": "legacy-pass", "udp": True,
+            # transport=tcp + look=tls remaps to look=quic (mihomo converter)
+            "look": "quic", "look-name": "legacy-sni.example.com",
+            "obfs": None,
+        },
+        "U-Tsubasa-Ports": {
+            "type": "tsubasa", "server": "ts-ports-uri.example.com",
+            "port": "443", "password": "ports-pass", "udp": True,
+            "ports": "443,8443",
+        },
+    }
+    for sample, fields in expected.items():
+        actual = proxies.get(sample)
+        if actual is None:
+            check(False, "tsubasa-uri: sample %s missing" % sample,
+                  "Tsubasa", "clash")
+            continue
+        expect_fields(actual, fields, "clash", "Tsubasa", sample)
+    # links rejected by the parse rules must not survive the import
+    for sample in TSUBASA_REJECTED:
+        check(sample not in proxies,
+              "tsubasa-uri: rejected link %s dropped" % sample,
+              "Tsubasa", "clash")
+
+
+def check_tsubasa_mixed(text, prefix):
+    print("\n[%s] Tsubasa share-link export" % prefix)
+    entries = parse_mixed(text)
+    for name in ("P-Tsubasa", "P-Tsubasa-Min", "P-Tsubasa-QUIC",
+                 "P-Tsubasa-Ports",
+                 "U-Tsubasa", "U-Tsubasa-Obfs", "U-Tsubasa-IPv6",
+                 "U-Tsubasa-Legacy", "U-Tsubasa-Ports"):
+        if name not in entries:
+            continue    # uri source carries only U-* names and vice versa
+        entry = entries[name]
+        check(entry["scheme"] == "tsubasa",
+              "%s/Tsubasa %s: scheme tsubasa" % (prefix, name),
+              "Tsubasa", "mixed")
+        parsed = parse_tsubasa_uri(entry["uri"])
+        if parsed is None:
+            check(False, "%s/Tsubasa %s: link parses" % (prefix, name),
+                  "Tsubasa", "mixed")
+            continue
+        # parse_mixed keys entries by the decoded fragment, so the node name
+        # round-trip is already proven by the lookup above
+        if name == "P-Tsubasa":
+            check(parsed["password"] == "ts-pass-123" and
+                  parsed["host"] == "tsubasa.example.com" and
+                  parsed["port"] == "15300" and
+                  parsed["query"].get("obfs") == "tls" and
+                  parsed["query"].get("also") ==
+                  "192.0.2.10,192.0.2.11:15301" and
+                  "look" not in parsed["query"],
+                  "%s/Tsubasa P-Tsubasa: password/host/obfs/also" % prefix,
+                  "Tsubasa", "mixed")
+        elif name == "P-Tsubasa-Min":
+            check(parsed["password"] == "min-pass" and
+                  parsed["host"] == "ts-min.example.com" and
+                  parsed["port"] == "15301" and not parsed["query"],
+                  "%s/Tsubasa P-Tsubasa-Min: bare link without query" % prefix,
+                  "Tsubasa", "mixed")
+        elif name == "P-Tsubasa-QUIC":
+            check(parsed["password"] == "quic-pass" and
+                  parsed["query"].get("look") == "quic" and
+                  parsed["query"].get("sni") == "www.example.com" and
+                  parsed["query"].get("hello") == "browser",
+                  "%s/Tsubasa P-Tsubasa-QUIC: look/sni/hello" % prefix,
+                  "Tsubasa", "mixed")
+        elif name == "U-Tsubasa":
+            check(parsed["password"] == "ts:pass@word" and
+                  parsed["host"] == "tsubasa-uri.example.com" and
+                  parsed["query"].get("look") == "quic" and
+                  parsed["query"].get("sni") == "uri-sni.example.com" and
+                  parsed["query"].get("hello") == "browser" and
+                  parsed["query"].get("also") ==
+                  "192.0.2.1,192.0.2.2:15301",
+                  "%s/Tsubasa U-Tsubasa: round-trip query fields" % prefix,
+                  "Tsubasa", "mixed")
+        elif name == "U-Tsubasa-Obfs":
+            check(parsed["password"] == "ts-uri-pass" and
+                  parsed["query"].get("obfs") == "tls" and
+                  "look" not in parsed["query"],
+                  "%s/Tsubasa U-Tsubasa-Obfs: obfs=tls round-trip" % prefix,
+                  "Tsubasa", "mixed")
+        elif name == "U-Tsubasa-IPv6":
+            check(parsed["host"] == "2001:db8::1" and
+                  parsed["port"] == "15302" and
+                  parsed["password"] == "ts-v6-pass" and
+                  parsed["query"].get("transport") == "faketcp-auto",
+                  "%s/Tsubasa U-Tsubasa-IPv6: bracketed host + transport "
+                  "round-trip" % prefix, "Tsubasa", "mixed")
+        elif name == "U-Tsubasa-Legacy":
+            check(parsed["query"].get("transport") == "tcp" and
+                  parsed["query"].get("look") == "quic" and
+                  parsed["query"].get("sni") == "legacy-sni.example.com",
+                  "%s/Tsubasa U-Tsubasa-Legacy: transport + remapped look "
+                  "round-trip" % prefix, "Tsubasa", "mixed")
+        elif name == "P-Tsubasa-Ports":
+            # range ports and renew-flows have no link representation
+            check(parsed["query"].get("look") == "quic" and
+                  parsed["query"].get("sni") ==
+                  "www.example.com,www.example.org" and
+                  "ports" not in parsed["query"] and
+                  "renew-flows" not in parsed["query"],
+                  "%s/Tsubasa P-Tsubasa-Ports: range ports/renew-flows "
+                  "omitted from link" % prefix, "Tsubasa", "mixed")
+        elif name == "U-Tsubasa-Ports":
+            check(parsed["query"].get("ports") == "443,8443" and
+                  parsed["port"] == "443",
+                  "%s/Tsubasa U-Tsubasa-Ports: plain ports round-trip"
+                  % prefix, "Tsubasa", "mixed")
+
+
 def check_singbox_source_clash(text):
     print("\n[singbox-src] ssh/snell outbounds recovered from a sing-box "
           "JSON source")
@@ -3125,7 +3517,12 @@ def main():
         sys.stderr.write("binary not found: %s\n" % args.binary)
         return 2
 
-    workdir = tempfile.mkdtemp(prefix="sc_proto_")
+    # Work inside the repo scratch dir: on some hosts the freshly built
+    # binary is denied writes under the system %TEMP% (EACCES) while the
+    # repo tree stays writable, and tmp/ is already gitignored.
+    scratch = os.path.join(REPO_ROOT, "tmp")
+    os.makedirs(scratch, exist_ok=True)
+    workdir = tempfile.mkdtemp(prefix="sc_proto_", dir=scratch)
     global CURRENT_WORKDIR
     CURRENT_WORKDIR = workdir
     try:
@@ -3162,6 +3559,10 @@ def main():
         check_naive_clash_source(texts["out_naive_clash_src.yaml"])
         check_naive_clash_singbox(texts["out_naive_clash_src_singbox.json"])
         check_singbox_source_clash(texts["out_singbox_src_clash.yaml"])
+        check_tsubasa_clash(texts["out_tsubasa_clash.yaml"])
+        check_tsubasa_clash_uri(texts["out_tsubasa_uri_clash.yaml"])
+        check_tsubasa_mixed(texts["out_tsubasa_mixed.txt"], "tsubasa-clash-src")
+        check_tsubasa_mixed(texts["out_tsubasa_uri_mixed.txt"], "tsubasa-uri")
 
         # Unsupported protocol x target pairs: the node must not appear.
         absence_text = {
@@ -3190,6 +3591,14 @@ def main():
             if source != NAIVE_SUB or target in SUPPORT["Naive"]:
                 continue
             check_absent(NAIVE_SAMPLE_NAMES, texts[path], "Naive", target)
+
+        print("\n[absence] tsubasa nodes on targets without the protocol")
+        for _section, target, path, source in ARTIFACTS:
+            if source not in (TSUBASA_SUB, TSUBASA_CLASH_SOURCE_NAME):
+                continue
+            if target in SUPPORT["Tsubasa"]:
+                continue
+            check_absent(TSUBASA_SAMPLE_NAMES, texts[path], "Tsubasa", target)
     finally:
         if args.keep:
             print("kept workdir: %s" % workdir)
