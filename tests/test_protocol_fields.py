@@ -191,6 +191,24 @@ SAMPLES_YAML = """proxies:
     reality-opts:
       public-key: k4Uxez0sjl8bKaZH2Vgi8-WDFshML51QkxKFLWFIONk
       short-id: "0123456789abcdef"
+  - name: "P-VLESS-RealityXHTTP"
+    type: vless
+    server: vless-rxh.example.com
+    port: 8446
+    uuid: 7d2f9c81-5b3a-4e6e-9c1d-2f8e6a4b0c3d
+    udp: true
+    tls: true
+    servername: vlessrxh-sni.example.com
+    skip-cert-verify: true
+    client-fingerprint: chrome
+    network: xhttp
+    xhttp-opts:
+      path: /rxh
+      mode: packet-up
+    reality-opts:
+      public-key: k4Uxez0sjl8bKaZH2Vgi8-WDFshML51QkxKFLWFIONk
+      short-id: "0123456789abcdef"
+      support-x25519mlkem768: true
   - name: "P-Trojan"
     type: trojan
     server: trojan.example.com
@@ -421,7 +439,8 @@ YAML_SAMPLES = {
     "SS": ["P-SS", "P-SS-Basic"],
     "SSR": ["P-SSR", "P-SSR-Plain"],
     "VMess": ["P-VMess"],
-    "VLESS": ["P-VLESS", "P-VLESS-WS", "P-VLESS-RealityWS"],
+    "VLESS": ["P-VLESS", "P-VLESS-WS", "P-VLESS-RealityWS",
+              "P-VLESS-RealityXHTTP"],
     "Trojan": ["P-Trojan"],
     "Hysteria": ["P-Hysteria"],
     "Hysteria2": ["P-Hysteria2", "P-Hysteria2-Gecko"],
@@ -698,10 +717,11 @@ BUGS = [
      "ALPN value",
      "n/a (field naming/fidelity notes)"),
     ("B14",
-     "Clash/mihomo exporter writes VLESS reality-opts only for the tcp "
-     "transport; vless over ws loses public-key and short-id",
-     "src/generator/config/subexport.cpp:2496-2531 writes reality-opts in "
-     "the tcp case only; 2532-2569 (ws) omits it"),
+     "Clash/mihomo exporter writes VLESS reality-opts only inside the "
+     "tcp/ws/grpc/quic transport cases; vless over xhttp (and http/h2) "
+     "loses public-key, short-id and support-x25519mlkem768",
+     "src/generator/config/subexport.cpp:2527/2585/2658/2691 write "
+     "reality-opts per transport case; the xhttp case (2628-2631) omits it"),
 ]
 BUG_TITLE = {bug[0]: bug[1] for bug in BUGS}
 BUG_ORDER = [bug[0] for bug in BUGS]
@@ -1596,6 +1616,14 @@ def check_clash(proxies, uri_proxies):
             "network": "ws", "ws-opts.path": "/vr-ws",
             "udp": True,
             "flow": None},
+        "P-VLESS-RealityXHTTP": {
+            "uuid": "7d2f9c81-5b3a-4e6e-9c1d-2f8e6a4b0c3d",
+            "tls": True, "servername": "vlessrxh-sni.example.com",
+            "network": "xhttp", "xhttp-opts.path": "/rxh",
+            "xhttp-opts.mode": "packet-up",
+            "client-fingerprint": "chrome",
+            "skip-cert-verify": True, "udp": True,
+            "flow": None},
         "P-Trojan": {"type": "trojan", "password": "trojan-pass-789",
                      "sni": "trojan-sni.example.com", "network": "ws",
                      "ws-opts.path": "/tr-ws",
@@ -1723,18 +1751,26 @@ def check_clash(proxies, uri_proxies):
               "VLESS", "clash", "B1")
 
     # B14: VLESS reality-opts must survive every transport, not just tcp.
-    reality = {
+    reality_common = {
         "reality-opts.public-key":
             "k4Uxez0sjl8bKaZH2Vgi8-WDFshML51QkxKFLWFIONk",
         "reality-opts.short-id": "0123456789abcdef",
     }
-    for field, want in reality.items():
-        got = dget(actual, field)
-        check_bug(
-            values_equal(got, want),
-            "clash/VLESS P-VLESS-RealityWS: %s exported for ws (got %r)" % (
-                field, None if got is _MISSING else got),
-            "VLESS", "clash", "B14")
+    reality_by_sample = {
+        "P-VLESS-RealityWS": reality_common,
+        "P-VLESS-RealityXHTTP": dict(
+            reality_common,
+            **{"reality-opts.support-x25519mlkem768": True}),
+    }
+    for sample, fields in reality_by_sample.items():
+        node = proxies.get(sample) or {}
+        for field, want in fields.items():
+            got = dget(node, field)
+            check_bug(
+                values_equal(got, want),
+                "clash/VLESS %s: %s exported (got %r)" % (
+                    sample, field, None if got is _MISSING else got),
+                "VLESS", "clash", "B14")
 
     # B13 note: the exporter emits both mihomo spellings for the PSK.
     wg = proxies.get("P-WG") or {}

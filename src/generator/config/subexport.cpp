@@ -2507,6 +2507,19 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
                     singleproxy["jls-opts"]["password"] = x.ObfsPassword;
                 }
             }
+            if(!x.PublicKey.empty())
+            {
+                singleproxy["reality-opts"]["public-key"] = x.PublicKey;
+                singleproxy["reality-opts"]["short-id"] = x.ShortID;
+                if(!x.ServerName.empty())
+                    singleproxy["reality-opts"]["servername"] = x.ServerName;
+                else if(!x.SNI.empty())
+                    singleproxy["reality-opts"]["servername"] = x.SNI;
+                if(!x.SpiderX.empty())
+                    singleproxy["reality-opts"]["spiderX"] = x.SpiderX;
+                if(!x.SupportX25519Mlkem768.is_undef())
+                    singleproxy["reality-opts"]["support-x25519mlkem768"] = x.SupportX25519Mlkem768.get();
+            }
             switch(hash_(x.TransferProtocol))
             {
                 case "tcp"_hash:
@@ -2524,19 +2537,6 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
                         singleproxy.remove("host");
                     if(singleproxy["path"].IsDefined())
                         singleproxy.remove("path");
-                    if(!x.PublicKey.empty())
-                    {
-                        singleproxy["reality-opts"]["public-key"] = x.PublicKey;
-                        singleproxy["reality-opts"]["short-id"] = x.ShortID;
-                        if(!x.ServerName.empty())
-                            singleproxy["reality-opts"]["servername"] = x.ServerName;
-                        else if(!x.SNI.empty())
-                            singleproxy["reality-opts"]["servername"] = x.SNI;
-                        if(!x.SpiderX.empty())
-                            singleproxy["reality-opts"]["spiderX"] = x.SpiderX;
-                        if(!x.SupportX25519Mlkem768.is_undef())
-                            singleproxy["reality-opts"]["support-x25519mlkem768"] = x.SupportX25519Mlkem768.get();
-                    }
                     if(!x.EchConfig.empty())
                     {
                         singleproxy["ech-opts"]["enable"] = true;
@@ -2581,19 +2581,6 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
                             singleproxy["ws-headers"]["Host"] = x.Host;
                         if(!x.Edge.empty())
                             singleproxy["ws-headers"]["Edge"] = x.Edge;
-                    }
-                    if(!x.PublicKey.empty())
-                    {
-                        singleproxy["reality-opts"]["public-key"] = x.PublicKey;
-                        singleproxy["reality-opts"]["short-id"] = x.ShortID;
-                        if(!x.ServerName.empty())
-                            singleproxy["reality-opts"]["servername"] = x.ServerName;
-                        else if(!x.SNI.empty())
-                            singleproxy["reality-opts"]["servername"] = x.SNI;
-                        if(!x.SpiderX.empty())
-                            singleproxy["reality-opts"]["spiderX"] = x.SpiderX;
-                        if(!x.SupportX25519Mlkem768.is_undef())
-                            singleproxy["reality-opts"]["support-x25519mlkem768"] = x.SupportX25519Mlkem768.get();
                     }
                     break;
                 case "http"_hash:
@@ -2655,19 +2642,6 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
                         else if(!x.Fingerprint.empty() && x.TLSSecure)
                             singleproxy["client-fingerprint"] = x.Fingerprint;
                     }
-                    if(!x.PublicKey.empty())
-                    {
-                        singleproxy["reality-opts"]["public-key"] = x.PublicKey;
-                        singleproxy["reality-opts"]["short-id"] = x.ShortID;
-                        if(!x.ServerName.empty())
-                            singleproxy["reality-opts"]["servername"] = x.ServerName;
-                        else if(!x.SNI.empty())
-                            singleproxy["reality-opts"]["servername"] = x.SNI;
-                        if(!x.SpiderX.empty())
-                            singleproxy["reality-opts"]["spiderX"] = x.SpiderX;
-                        if(!x.SupportX25519Mlkem768.is_undef())
-                            singleproxy["reality-opts"]["support-x25519mlkem768"] = x.SupportX25519Mlkem768.get();
-                    }
                     break;
                 case "quic"_hash:
                     singleproxy["network"] = x.TransferProtocol;
@@ -2687,19 +2661,6 @@ void proxyToClash(std::vector<Proxy> &nodes, YAML::Node &yamlnode, const ProxyGr
                             singleproxy["client-fingerprint"] = x.ClientFingerprint;
                         else if(!x.Fingerprint.empty() && x.TLSSecure)
                             singleproxy["client-fingerprint"] = x.Fingerprint;
-                    }
-                    if(!x.PublicKey.empty())
-                    {
-                        singleproxy["reality-opts"]["public-key"] = x.PublicKey;
-                        singleproxy["reality-opts"]["short-id"] = x.ShortID;
-                        if(!x.ServerName.empty())
-                            singleproxy["reality-opts"]["servername"] = x.ServerName;
-                        else if(!x.SNI.empty())
-                            singleproxy["reality-opts"]["servername"] = x.SNI;
-                        if(!x.SpiderX.empty())
-                            singleproxy["reality-opts"]["spiderX"] = x.SpiderX;
-                        if(!x.SupportX25519Mlkem768.is_undef())
-                            singleproxy["reality-opts"]["support-x25519mlkem768"] = x.SupportX25519Mlkem768.get();
                     }
                     break;
                 default:
